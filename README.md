@@ -55,3 +55,14 @@ The repository is connected to Vercel. Pushes to the configured production branc
 ## Disclaimer
 
 GuildVerse is an independent community project and is not affiliated with, endorsed by, or sponsored by Garena or Free Fire. All current listings and prices are illustrative demo content.
+
+
+## Security and launch preparation added
+
+- `firestore.rules`: restrictive baseline rules; order/payment/transfer writes are server-only.
+- `firebase.json` and `firestore.indexes.json`: Firebase rules deployment configuration.
+- `.env.example`: names of required public Firebase config and server-only secret variables (blank placeholders only).
+- `docs/PRODUCTION_SETUP.md`: Firebase, payment webhook, inventory reservation and admin-claim setup checklist.
+- Draft terms, privacy and transfer/refund policy documents under `docs/`.
+
+These files are launch preparation, not a connected backend. The app still needs Firebase project credentials, configured authentication, trusted server endpoints, a payment provider account and real verified inventory before live orders can be accepted. Draft policies must be completed and reviewed before publication.
