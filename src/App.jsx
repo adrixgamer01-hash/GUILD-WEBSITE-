@@ -50,6 +50,43 @@ export default function App() {
   const [supportTab, setSupportTab] = useState('faq')
 
   useEffect(() => { gsap.fromTo('.hero-copy > *', { y: 24, opacity: 0 }, { y: 0, opacity: 1, duration: 0.8, stagger: 0.12, ease: 'power3.out' }) }, [active])
+
+  // A tiny, premium UI tick generated locally with Web Audio (no external sound file).
+  // Pointer-down keeps playback inside the user's gesture, including on mobile Safari.
+  useEffect(() => {
+    let audioContext
+    const playClick = (event) => {
+      const target = event.target instanceof Element ? event.target : null
+      const control = target?.closest('button, a, .guild-card, summary')
+      if (!control || control.matches(':disabled') || control.getAttribute('aria-disabled') === 'true') return
+      try {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext
+        if (!AudioContextClass) return
+        audioContext ||= new AudioContextClass()
+        if (audioContext.state === 'suspended') audioContext.resume()
+        const now = audioContext.currentTime
+        const oscillator = audioContext.createOscillator()
+        const gain = audioContext.createGain()
+        oscillator.type = 'sine'
+        oscillator.frequency.setValueAtTime(740, now)
+        oscillator.frequency.exponentialRampToValueAtTime(460, now + 0.055)
+        gain.gain.setValueAtTime(0.0001, now)
+        gain.gain.exponentialRampToValueAtTime(0.026, now + 0.006)
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.075)
+        oscillator.connect(gain)
+        gain.connect(audioContext.destination)
+        oscillator.start(now)
+        oscillator.stop(now + 0.08)
+      } catch {
+        // Sound is an enhancement; never interrupt navigation if audio is unavailable.
+      }
+    }
+    document.addEventListener('pointerdown', playClick, { passive: true })
+    return () => {
+      document.removeEventListener('pointerdown', playClick)
+      audioContext?.close()
+    }
+  }, [])
   const filtered = useMemo(() => guilds.filter(g => (g.name + g.tag + g.type).toLowerCase().includes(search.toLowerCase())), [search])
   const nav = ['Home', 'Guilds', 'Glory Store', 'My Orders', 'Support', 'About', 'Contact']
 
