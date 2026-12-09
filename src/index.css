@@ -312,3 +312,20 @@
 .admin-ticket-reply-compose textarea{width:100%;min-height:76px;resize:vertical;padding:11px 12px;border:1px solid var(--line);border-radius:8px;background:#11101d;color:#f5f4ff;font:inherit;line-height:1.6}
 .admin-ticket-reply-compose textarea:focus{outline:1px solid var(--cyan);border-color:var(--cyan)}
 .admin-row-actions button:disabled{opacity:.45;cursor:not-allowed}
+
+
+/* Custom guild naming and clear payment-to-transfer tracking */
+.guild-name-customise{display:grid;gap:8px;margin-top:24px;padding:15px;border:1px solid #9d79ff45;border-radius:9px;background:#9d79ff0b}
+.guild-name-customise label{font-size:9px;font-weight:800;letter-spacing:1.4px;color:#d5c6ff}
+.guild-name-customise input{width:100%;padding:12px 13px;border:1px solid var(--line);border-radius:7px;background:#0d0c18;color:#fff;font:inherit;font-size:12px;outline:0}
+.guild-name-customise input:focus{border-color:#a989ff;box-shadow:0 0 0 3px #9d79ff18}
+.guild-name-customise small{font-size:9px;color:var(--muted);line-height:1.5}
+.order-meta{grid-template-columns:repeat(4,minmax(0,1fr))}
+.timeline{position:relative}
+.timeline-progress-track{grid-column:1/-1;height:4px;border-radius:99px;background:#ffffff16;overflow:hidden;margin:0 0 2px}
+.timeline-progress-fill{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#9b72ff,#55d9c5);transition:width .35s ease}
+.timeline-completed .timeline-progress-fill{background:#39c98b;box-shadow:0 0 12px #39c98b70}
+.timeline-step.done .timeline-dot{background:#35c98a24;border-color:#39c98b;color:#76f0b6}
+.timeline-completed .timeline-step.done strong{color:#a8f2c9}
+@media(max-width:700px){.order-meta{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:420px){.timeline{gap:17px 8px}.timeline-step{align-items:flex-start;gap:7px}.timeline-step strong{font-size:9px}.timeline-step small{font-size:7px}.timeline-dot{width:22px;height:22px;flex-basis:22px}}
