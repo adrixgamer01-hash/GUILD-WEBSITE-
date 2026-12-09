@@ -10,6 +10,12 @@ service cloud.firestore {
       allow create, update, delete: if isAdmin();
     }
 
+    // Public announcements are visible only after an admin publishes them.
+    match /announcements/{announcementId} {
+      allow read: if isAdmin() || resource.data.status == 'published';
+      allow create, update, delete: if isAdmin();
+    }
+
     // Inventory is private operational data.
     match /guild_stock/{stockId} {
       allow read, write: if isAdmin();
