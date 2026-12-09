@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { auth, db, firebaseConfigured } from './firebase'
-import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore'
+import { addDoc, collection, doc, getDoc, getDocs, query, serverTimestamp, setDoc, where } from 'firebase/firestore'
 import { createUserWithEmailAndPassword, onAuthStateChanged, sendPasswordResetEmail, signInWithEmailAndPassword, signOut, updateProfile } from 'firebase/auth'
 import { Canvas } from '@react-three/fiber'
 import { Float, Stars } from '@react-three/drei'
@@ -57,6 +57,10 @@ export default function App() {
   const [form, setForm] = useState({ name: '', contact: '', message: '' })
   const [login, setLogin] = useState({ email: '', password: '' })
   const [supportTab, setSupportTab] = useState('faq')
+  const [supportTickets, setSupportTickets] = useState([])
+  const [ticketForm, setTicketForm] = useState({ subject: '', message: '', orderId: '' })
+  const [ticketSaving, setTicketSaving] = useState(false)
+  const [ticketStorageMode, setTicketStorageMode] = useState('device')
 
   useEffect(() => { gsap.fromTo('.hero-copy > *', { y: 24, opacity: 0 }, { y: 0, opacity: 1, duration: 0.8, stagger: 0.12, ease: 'power3.out' }) }, [active])
 
@@ -96,13 +100,81 @@ export default function App() {
   }, [])
 
   useEffect(() => {
-    if (!ordersReady) return
+    const key = `guildverse-tickets-${signedInUser?.uid || 'guest'}`
     try {
-      window.localStorage.setItem(ordersStorageKey, JSON.stringify(orderHistory))
-    } catch (error) {
-      console.warn('Could not save local order history:', error)
+      const saved = JSON.parse(window.localStorage.getItem(key) || '[]')
+      setSupportTickets(Array.isArray(saved) ? saved : [])
+    } catch {
+      setSupportTickets([])
     }
-  }, [orderHistory, ordersStorageKey, ordersReady])
+    if (!signedInUser || !db) {
+      setTicketStorageMode('device')
+      return
+    }
+    let cancelled = false
+    getDocs(query(collection(db, 'support_tickets'), where('userId', '==', signedInUser.uid)))
+      .then(snapshot => {
+        if (cancelled) return
+        const cloudTickets = snapshot.docs.map(item => ({ id: item.id, ...item.data(), source: 'cloud' }))
+          .sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0))
+        setSupportTickets(previous => {
+          const local = previous.filter(item => !cloudTickets.some(cloud => cloud.id === item.id))
+          return [...cloudTickets, ...local].sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0))
+        })
+        setTicketStorageMode('cloud')
+      })
+      .catch(error => {
+        console.warn('Support ticket cloud read unavailable:', error)
+        if (!cancelled) setTicketStorageMode('device')
+      })
+    return () => { cancelled = true }
+  }, [signedInUser])
+
+  useEffect(() => {
+    const key = `guildverse-tickets-${signedInUser?.uid || 'guest'}`
+    try { window.localStorage.setItem(key, JSON.stringify(supportTickets)) }
+    catch (error) { console.warn('Could not save local support tickets:', error) }
+  }, [supportTickets, signedInUser])
+
+  async function submitSupportTicket(event) {
+    event.preventDefault()
+    if (!signedInUser) {
+      setNotice('Please sign in before creating a support ticket.')
+      setLoginOpen(true)
+      return
+    }
+    const subject = ticketForm.subject.trim()
+    const message = ticketForm.message.trim()
+    const orderId = ticketForm.orderId.trim()
+    if (!subject || subject.length > 120 || message.length < 10 || message.length > 3000) {
+      setNotice('Add a subject (up to 120 characters) and a message between 10 and 3000 characters.')
+      return
+    }
+    setTicketSaving(true)
+    const localTicket = {
+      id: `LOCAL-${Date.now()}`, userId: signedInUser.uid, subject, message,
+      ...(orderId ? { orderId } : {}), status: 'open',
+      createdAtMs: Date.now(), source: 'device'
+    }
+    try {
+      if (!db) throw new Error('Firestore is not configured')
+      const created = await addDoc(collection(db, 'support_tickets'), {
+        userId: signedInUser.uid, subject, message,
+        ...(orderId ? { orderId } : {}), status: 'open', createdAt: serverTimestamp()
+      })
+      setSupportTickets(previous => [{ ...localTicket, id: created.id, source: 'cloud' }, ...previous])
+      setTicketStorageMode('cloud')
+      setNotice('Support ticket submitted successfully.')
+    } catch (error) {
+      setSupportTickets(previous => [localTicket, ...previous])
+      setTicketStorageMode('device')
+      setNotice('Ticket saved on this device only. It was not sent to support because Firestore rules or connection are not ready.')
+      console.warn('Support ticket was saved locally, not submitted:', error)
+    } finally {
+      setTicketSaving(false)
+      setTicketForm({ subject: '', message: '', orderId: '' })
+    }
+  }
 
   // A tiny, premium UI tick generated locally with Web Audio (no external sound file).
   // Pointer-down keeps playback inside the user's gesture, including on mobile Safari.
@@ -202,7 +274,7 @@ export default function App() {
         active === 'Guilds' ? <><div className="eyebrow">THE COLLECTION</div><div className="section-heading"><h2>EXPLORE <span className="gradient-text">GUILDS</span></h2><label className="search-box"><Search size={17}/><input placeholder="Search guilds..." value={search} onChange={e => setSearch(e.target.value)}/></label></div><GuildGrid items={filtered} onSelect={setSelected}/><p className="disclaimer">All listings shown are illustrative demo data, not verified offers.</p></> :
         active === 'Glory Store' ? <><div className="eyebrow">POWER UP YOUR PRESENCE</div><h2>GLORY <span className="gradient-text">STORE</span></h2><p className="section-intro">Browse example packages. Actual Glory fulfilment requires an approved supplier and a verified delivery process.</p><div className="package-grid">{packages.map(x => <div className={x.hot ? 'package-card highlighted' : 'package-card'} key={x.name}>{x.hot && <span className="popular-tag">MOST POPULAR</span>}<Gem size={26}/><small>{x.name} PACKAGE</small><strong>{x.value}</strong><span className="glory-label">GLORY POINTS</span><h3>{money(x.price)}</h3><button className="outline-btn" onClick={() => startOrder({name:x.name+' Glory package',price:x.price})}>Request package <ArrowUpRight size={15}/></button></div>)}</div><p className="disclaimer">Illustrative packages and prices only. Not affiliated with Garena or Free Fire.</p></> :
         active === 'My Orders' ? <><div className="eyebrow">YOUR PURCHASE JOURNEY</div><h2>MY <span className="gradient-text">ORDERS</span></h2><p className="section-intro">Your requests, references and transfer milestones — all in one place.</p>{orderHistory.length > 0 && <div className="order-history"><div className="order-history-heading"><div><strong>RECENT REQUESTS</strong><small>{orderHistory.length} request{orderHistory.length===1?'':'s'} in this session</small></div><span className="status-pill">DEMO HISTORY</span></div><div className="order-history-list">{orderHistory.map(item => <button type="button" className={'order-history-item '+(order?.id===item.id?'active':'')} key={item.id} onClick={() => setOrder(item)}><span className="order-history-icon"><Package size={17}/></span><span className="order-history-copy"><strong>{item.item}</strong><small>{item.id} · {item.date}</small></span><span className="order-history-price">{money(item.amount)}</span><ChevronRight size={16}/></button>)}</div></div>}{order ? <div className="order-panel"><div className="order-top"><div><small>ORDER REFERENCE</small><h3>{order.id}</h3></div><StatusPill tone="amber">{order.status}</StatusPill></div><div className="order-meta"><div><small>ITEM</small><strong>{order.item}</strong></div><div><small>ORDER VALUE</small><strong>{money(order.amount)}</strong></div><div><small>CREATED</small><strong>{order.date}</strong></div></div><div className="order-progress-heading"><strong>TRANSFER PROGRESS</strong><small>Current stage: request received</small></div><TransferTimeline current={order.step}/><div className="order-note"><ShieldCheck size={18}/><span>This is a request preview only. An authorised seller/admin must verify availability, payment and transfer eligibility before any transfer begins.</span></div><button className="outline-btn" onClick={() => go('Support')}>Need help with this order <ArrowRight size={15}/></button></div> : <div className="empty-state"><Package size={28}/><strong>No orders yet</strong><span>Your guild and Glory requests will appear here.</span><button className="primary-btn" onClick={() => go('Guilds')}>Browse guilds <ArrowRight size={15}/></button></div>}<div className="notice-card"><Bell size={18}/><span><strong>Demo mode:</strong> requests are saved in this browser on this device, under the current signed-in account. They are not synced to the cloud or visible on other devices. Cloud order history, verified status updates and cross-device sync require published Firestore rules and a secure server-side order service.</span></div></> :
-        active === 'Support' ? <><div className="eyebrow">CUSTOMER CARE</div><h2>WE'VE GOT <span className="gradient-text">YOU.</span></h2><p className="section-intro">Get help with a listing, order status, transfer review or a dispute.</p><div className="support-tabs"><button className={supportTab==='faq'?'selected':''} onClick={()=>setSupportTab('faq')}><CircleHelp size={16}/> FAQs</button><button className={supportTab==='steps'?'selected':''} onClick={()=>setSupportTab('steps')}><Truck size={16}/> Transfer steps</button></div>{supportTab==='faq' ? <div className="faq-list"><details open><summary>Is guild transfer instant?</summary><p>No. The in-game transfer must be completed by an authorised person and may depend on game rules and eligibility.</p></details><details><summary>When is an order marked complete?</summary><p>After the seller records completion and the buyer confirms receipt, subject to dispute and refund policies.</p></details><details><summary>Can I cancel a request?</summary><p>Cancellation and refund eligibility must be reviewed against the published terms and payment status.</p></details><details><summary>Does this site collect my game password?</summary><p>The intended design does not ask customers to share their game password. Never share passwords or one-time codes.</p></details></div> : <div className="order-panel"><TransferTimeline current={2}/><p className="disclaimer">The actual transfer is a human-verified in-game action, not an automated game API operation.</p></div>}<div className="support-contact"><Headset/><div><strong>Still need help?</strong><span>Use the contact form and include your order reference.</span></div><button className="text-link" onClick={() => go('Contact')}>Contact us <ArrowRight size={15}/></button></div></> :
+        active === 'Support' ? <><div className="eyebrow">CUSTOMER CARE</div><h2>WE'VE GOT <span className="gradient-text">YOU.</span></h2><p className="section-intro">Get help with a listing, order status, transfer review or a dispute.</p><div className="support-tabs"><button className={supportTab==='faq'?'selected':''} onClick={()=>setSupportTab('faq')}><CircleHelp size={16}/> FAQs</button><button className={supportTab==='steps'?'selected':''} onClick={()=>setSupportTab('steps')}><Truck size={16}/> Transfer steps</button><button className={supportTab==='tickets'?'selected':''} onClick={()=>setSupportTab('tickets')}><Ticket size={16}/> My tickets</button></div>{supportTab==='faq' ? <div className="faq-list"><details open><summary>Is guild transfer instant?</summary><p>No. The in-game transfer must be completed by an authorised person and may depend on game rules and eligibility.</p></details><details><summary>When is an order marked complete?</summary><p>After the seller records completion and the buyer confirms receipt, subject to dispute and refund policies.</p></details><details><summary>Can I cancel a request?</summary><p>Cancellation and refund eligibility must be reviewed against the published terms and payment status.</p></details><details><summary>Does this site collect my game password?</summary><p>The intended design does not ask customers to share their game password. Never share passwords or one-time codes.</p></details></div> : supportTab==='steps' ? <div className="order-panel"><TransferTimeline current={2}/><p className="disclaimer">The actual transfer is a human-verified in-game action, not an automated game API operation.</p></div> : <div className="ticket-workspace"><form className="ticket-form" onSubmit={submitSupportTicket}><div className="ticket-form-heading"><strong>CREATE A SUPPORT TICKET</strong><small>Tell us what happened. Never include passwords or OTPs.</small></div><label>Issue type<input required maxLength="120" value={ticketForm.subject} onChange={e=>setTicketForm({...ticketForm,subject:e.target.value})} placeholder="e.g. Order status, listing issue"/></label><label>Order reference (optional)<input maxLength="80" value={ticketForm.orderId} onChange={e=>setTicketForm({...ticketForm,orderId:e.target.value})} placeholder="GV-1234567"/></label><label>Describe your issue<textarea required minLength="10" maxLength="3000" rows="4" value={ticketForm.message} onChange={e=>setTicketForm({...ticketForm,message:e.target.value})} placeholder="Explain how we can help (10–3000 characters)"/></label><button className="primary-btn" disabled={ticketSaving}>{ticketSaving?'Submitting…':'Submit ticket'} <ArrowUpRight size={16}/></button></form><div className="ticket-list"><div className="ticket-list-heading"><strong>YOUR TICKETS</strong><small>{supportTickets.length} saved</small></div>{supportTickets.length ? supportTickets.map(ticket=><article className="ticket-card" key={ticket.id}><div className="ticket-card-top"><strong>{ticket.subject}</strong><span className={ticket.source==='cloud'?'ticket-cloud':'ticket-local'}>{ticket.source==='cloud'?'SUBMITTED':'DEVICE ONLY'}</span></div><p>{ticket.message}</p><div className="ticket-card-meta"><span>{ticket.id}</span><span>{ticket.status==='open'?'Open':'Updated'}</span></div></article>) : <div className="ticket-empty"><Ticket size={22}/><span>No support tickets yet.</span></div>}</div><p className="ticket-disclaimer">{ticketStorageMode==='cloud'?'Cloud ticket connection available for this account.':'Local preview: tickets stay on this device until Firestore access is enabled.'} Cloud tickets require sign-in and published Firestore rules.</p></div>}<div className="support-contact"><Headset/><div><strong>Still need help?</strong><span>Use the contact form and include your order reference.</span></div><button className="text-link" onClick={() => go('Contact')}>Contact us <ArrowRight size={15}/></button></div></> :
         active === 'About' ? <><div className="eyebrow">WHO WE ARE</div><h2>BUILT FOR THE <span className="gradient-text">COMMUNITY.</span></h2><p className="section-intro">GuildVerse is a marketplace concept for discovering guild listings and following a transparent, human-verified transfer process. It is an independent community project and is not affiliated with Garena.</p><div className="about-cards"><div><Swords/><h3>Discover</h3><p>Explore guild listings with clear stats and highlights.</p></div><div><ShieldCheck/><h3>Review</h3><p>Check ownership, availability and eligibility before payment.</p></div><div><MessageCircle/><h3>Confirm</h3><p>Keep seller and buyer confirmations recorded against an order.</p></div></div></> :
         <><div className="eyebrow">WE'RE HERE TO HELP</div><h2>LET'S <span className="gradient-text">TALK.</span></h2><p className="section-intro">Have a question about a listing or an existing order? Send an enquiry.</p><form className="contact-form" onSubmit={sendContact}><label>Your name<input required value={form.name} onChange={e => setForm({...form,name:e.target.value})} placeholder="Enter your name"/></label><label>Email or WhatsApp<input required value={form.contact} onChange={e => setForm({...form,contact:e.target.value})} placeholder="How can we reach you?"/></label><label>Message<textarea required rows="5" value={form.message} onChange={e => setForm({...form,message:e.target.value})} placeholder="Include your order reference if relevant..."/></label><button className="primary-btn">Send enquiry <ArrowUpRight size={16}/></button><small className="disclaimer">Form preview only. Connect a backend before collecting customer enquiries.</small></form></>}
       </section>
