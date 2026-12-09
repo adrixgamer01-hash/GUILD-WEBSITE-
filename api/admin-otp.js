@@ -113,7 +113,7 @@ export default async function handler(req, res) {
         return reply(res, 400, { error: 'Incorrect OTP. Check the code and try again.' })
       }
       const record = await auth.getUser(identity.uid)
-      await auth.setCustomUserClaims(identity.uid, { ...(record.customClaims || {}), admin: true })
+      await auth.setCustomUserClaims(identity.uid, { ...(record.customClaims || {}), admin: true, adminAuthExpiresAt: Date.now() + 10 * 60 * 1000 })
       await ref.delete()
       return reply(res, 200, { ok: true })
     }
