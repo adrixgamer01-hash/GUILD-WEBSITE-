@@ -116,3 +116,28 @@
   .card-body{padding:9px 10px}
   .card-stats{gap:16px}
 }
+
+/* Three guild cards per row on phones */
+@media(max-width:620px){
+.guild-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.guild-card{max-width:none;width:100%;margin:0;border-radius:8px}
+.card-art{height:78px}.card-orbit{width:54px;height:54px}
+.card-crest{gap:2px}.card-crest strong{font-size:13px;letter-spacing:1px}
+.card-crest svg{width:17px;height:17px}
+.card-level,.card-type{top:5px;font-size:5px;letter-spacing:.4px;padding:3px 4px}
+.card-level{left:4px}.card-type{right:4px}
+.card-body{padding:7px}.card-title{gap:3px;align-items:flex-start}
+.card-title h3{font-size:14px;line-height:1.05;overflow-wrap:anywhere}
+.card-title svg{width:10px;height:10px;flex:0 0 auto}
+.card-stats{gap:7px;margin:7px 0;padding-bottom:6px;flex-wrap:wrap}
+.card-stats small{font-size:6px;letter-spacing:.4px}
+.card-stats b{font-size:9px;margin-top:3px}
+.card-footer{gap:3px;align-items:flex-start;flex-direction:column}
+.card-footer strong{font-size:12px}.card-footer span{font-size:7px}
+}
+@media(max-width:360px){
+.guild-grid{gap:5px}.card-body{padding:6px 5px}
+.card-title h3{font-size:12px}.card-stats{gap:5px}
+.card-stats small{font-size:5px}.card-stats b{font-size:8px}
+.card-footer strong{font-size:11px}
+}
