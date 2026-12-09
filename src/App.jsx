@@ -65,18 +65,23 @@ export default function App() {
         audioContext ||= new AudioContextClass()
         if (audioContext.state === 'suspended') audioContext.resume()
         const now = audioContext.currentTime
-        const oscillator = audioContext.createOscillator()
-        const gain = audioContext.createGain()
-        oscillator.type = 'sine'
-        oscillator.frequency.setValueAtTime(740, now)
-        oscillator.frequency.exponentialRampToValueAtTime(460, now + 0.055)
-        gain.gain.setValueAtTime(0.0001, now)
-        gain.gain.exponentialRampToValueAtTime(0.026, now + 0.006)
-        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.075)
-        oscillator.connect(gain)
-        gain.connect(audioContext.destination)
-        oscillator.start(now)
-        oscillator.stop(now + 0.08)
+        // Crisp two-layer sci-fi menu tick, closer to a polished game UI.
+        const makeTone = (type, from, to, peak, duration, delay = 0) => {
+          const oscillator = audioContext.createOscillator()
+          const gain = audioContext.createGain()
+          oscillator.type = type
+          oscillator.frequency.setValueAtTime(from, now + delay)
+          oscillator.frequency.exponentialRampToValueAtTime(to, now + delay + duration)
+          gain.gain.setValueAtTime(0.0001, now + delay)
+          gain.gain.exponentialRampToValueAtTime(peak, now + delay + 0.004)
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + delay + duration)
+          oscillator.connect(gain)
+          gain.connect(audioContext.destination)
+          oscillator.start(now + delay)
+          oscillator.stop(now + delay + duration + 0.01)
+        }
+        makeTone('triangle', 1050, 520, 0.032, 0.075)
+        makeTone('sine', 260, 170, 0.014, 0.095, 0.008)
       } catch {
         // Sound is an enhancement; never interrupt navigation if audio is unavailable.
       }
