@@ -44,6 +44,9 @@ export default function App() {
   const [search, setSearch] = useState('')
   const [mobileMenu, setMobileMenu] = useState(false)
   const [loginOpen, setLoginOpen] = useState(false)
+  const [hiddenAdminLogin, setHiddenAdminLogin] = useState(false)
+  const [footerTapCount, setFooterTapCount] = useState(0)
+  const [lastFooterTap, setLastFooterTap] = useState(0)
   const [loginMode, setLoginMode] = useState('signin')
   const [profileOpen, setProfileOpen] = useState(false)
   const [signedInUser, setSignedInUser] = useState(null)
@@ -334,6 +337,20 @@ export default function App() {
   const nav = ['Home', 'Guilds', 'Glory Store', 'My Orders', 'Support', ...(signedInUser?.isAdmin ? ['Admin'] : []), 'About', 'Contact']
 
   function go(item) { setActive(item); setSelected(null); setMobileMenu(false); document.getElementById('content')?.scrollIntoView({ behavior: 'smooth' }) }
+  function handleFooterBrandTap(e) {
+    e.preventDefault()
+    const now = Date.now()
+    const nextCount = now - lastFooterTap > 2500 ? 1 : footerTapCount + 1
+    setLastFooterTap(now)
+    setFooterTapCount(nextCount)
+    if (nextCount >= 5) {
+      setFooterTapCount(0)
+      setHiddenAdminLogin(true)
+      setLoginMode('signin')
+      setLoginOpen(true)
+      setNotice('Private admin sign-in opened. Access is restricted to the authorised admin account.')
+    }
+  }
   async function startOrder(item, guildName = '') {
     const date = new Date().toLocaleDateString('en-IN')
     const isGuildOrder = Boolean(item.tag || item.level)
@@ -720,9 +737,16 @@ export default function App() {
         : await signInWithEmailAndPassword(auth, login.email.trim(), login.password)
       if (loginMode === 'signup') await updateProfile(credential.user, { displayName: login.email.trim().split('@')[0] })
       const tokenResult = await getIdTokenResult(credential.user, true)
-      setSignedInUser({ uid: credential.user.uid, email: credential.user.email || '', displayName: credential.user.displayName || '', isAdmin: tokenResult.claims.admin === true })
-      setProfileOpen(false); setNotice(loginMode === 'signup' ? 'Account created successfully.' : 'You are signed in.')
-      setLoginOpen(false); setLogin({ email: '', password: '' }); setLoginMode('signin')
+      const isAdmin = tokenResult.claims.admin === true
+      if (hiddenAdminLogin && !isAdmin) {
+        await signOut(auth)
+        setNotice('This account is not authorised for the admin dashboard.')
+        return
+      }
+      setSignedInUser({ uid: credential.user.uid, email: credential.user.email || '', displayName: credential.user.displayName || '', isAdmin })
+      setProfileOpen(false); setNotice(loginMode === 'signup' ? 'Account created successfully.' : (hiddenAdminLogin ? 'Admin access verified.' : 'You are signed in.'))
+      if (hiddenAdminLogin && isAdmin) setActive('Admin')
+      setLoginOpen(false); setHiddenAdminLogin(false); setLogin({ email: '', password: '' }); setLoginMode('signin')
     } catch (error) {
       const messages = { 'auth/invalid-credential': 'Email or password is incorrect.', 'auth/email-already-in-use': 'This email already has an account. Sign in instead.', 'auth/weak-password': 'Use a password with at least 6 characters.', 'auth/invalid-email': 'Enter a valid email address.', 'auth/too-many-requests': 'Too many attempts. Try again later.' }
       setNotice(messages[error.code] || error.message || 'Authentication failed. Please try again.')
@@ -768,9 +792,9 @@ export default function App() {
       </section>
     </main>
 
-    <footer><a className="brand" href="#" onClick={e => {e.preventDefault();go('Home')}}><span className="brand-mark"><Crown size={17}/></span><span>GUILD<span className="brand-accent">SHOP</span><small>THE ELITE MARKETPLACE</small></span></a><div className="footer-legal"><button onClick={() => go('Terms')}>Terms</button><button onClick={() => go('Privacy')}>Privacy</button><button onClick={() => go('Refund Policy')}>Refunds</button></div><span>© 2026 GUILD SHOP. COMMUNITY FIRST.</span><span>INDEPENDENT COMMUNITY PROJECT • NOT AFFILIATED WITH GARENA.</span></footer>
+    <footer><a className="brand" href="#" aria-label="GUILD SHOP home" onClick={handleFooterBrandTap}><span className="brand-mark"><Crown size={17}/></span><span>GUILD<span className="brand-accent">SHOP</span><small>THE ELITE MARKETPLACE</small></span></a><div className="footer-legal"><button onClick={() => go('Terms')}>Terms</button><button onClick={() => go('Privacy')}>Privacy</button><button onClick={() => go('Refund Policy')}>Refunds</button></div><span>© 2026 GUILD SHOP. COMMUNITY FIRST.</span><span>INDEPENDENT COMMUNITY PROJECT • NOT AFFILIATED WITH GARENA.</span></footer>
 
-    {loginOpen && <div className="modal-backdrop" onClick={() => setLoginOpen(false)}><form className="login-modal" onSubmit={submitLogin} onClick={e => e.stopPropagation()}><button type="button" className="modal-close" onClick={() => setLoginOpen(false)}><X/></button><div className="brand-mark large"><Crown/></div><div className="eyebrow">{loginMode === 'signup' ? 'CREATE YOUR ACCOUNT' : 'WELCOME BACK'}</div><h2>{loginMode === 'signup' ? <>JOIN THE <span className="gradient-text">SHOP.</span></> : <>ENTER THE <span className="gradient-text">SHOP.</span></>}</h2><label>Email<input type="email" required value={login.email} onChange={e => setLogin({...login,email:e.target.value})} placeholder="you@example.com"/></label><label>Password<input type="password" minLength="6" required value={login.password} onChange={e => setLogin({...login,password:e.target.value})} placeholder="At least 6 characters"/></label><button className="primary-btn full">{loginMode === 'signup' ? 'Create account' : 'Sign in'} <ArrowUpRight size={16}/></button><button type="button" className="text-link auth-secondary forgot-password-link" onClick={() => { setLoginMode('signin'); resetPassword() }}>Forgot password?</button><button type="button" className="text-link auth-secondary" onClick={() => setLoginMode(loginMode === 'signup' ? 'signin' : 'signup')}>{loginMode === 'signup' ? 'Already have an account? Sign in' : 'New here? Create an account'}</button>{!firebaseConfigured && <small className="disclaimer">Firebase configuration is pending. Add the VITE_FIREBASE_* values in Vercel to enable real accounts.</small>}</form></div>}
+    {loginOpen && <div className="modal-backdrop" onClick={() => setLoginOpen(false)}><form className="login-modal" onSubmit={submitLogin} onClick={e => e.stopPropagation()}><button type="button" className="modal-close" onClick={() => setLoginOpen(false)}><X/></button><div className="brand-mark large"><Crown/></div><div className="eyebrow">{hiddenAdminLogin ? 'PRIVATE ADMIN ACCESS' : loginMode === 'signup' ? 'CREATE YOUR ACCOUNT' : 'WELCOME BACK'}</div><h2>{hiddenAdminLogin ? <>ADMIN <span className="gradient-text">SIGN IN.</span></> : loginMode === 'signup' ? <>JOIN THE <span className="gradient-text">SHOP.</span></> : <>ENTER THE <span className="gradient-text">SHOP.</span></>}</h2><label>Email<input type="email" required value={login.email} onChange={e => setLogin({...login,email:e.target.value})} placeholder="you@example.com"/></label><label>Password<input type="password" minLength="6" required value={login.password} onChange={e => setLogin({...login,password:e.target.value})} placeholder="At least 6 characters"/></label><button className="primary-btn full">{loginMode === 'signup' ? 'Create account' : 'Sign in'} <ArrowUpRight size={16}/></button><button type="button" className="text-link auth-secondary forgot-password-link" onClick={() => { setLoginMode('signin'); resetPassword() }}>Forgot password?</button>{!hiddenAdminLogin && <button type="button" className="text-link auth-secondary" onClick={() => setLoginMode(loginMode === 'signup' ? 'signin' : 'signup')}>{loginMode === 'signup' ? 'Already have an account? Sign in' : 'New here? Create an account'}</button>}{!firebaseConfigured && <small className="disclaimer">Firebase configuration is pending. Add the VITE_FIREBASE_* values in Vercel to enable real accounts.</small>}</form></div>}
     {notice && <div className="toast" role="status">{notice}<button onClick={() => setNotice('')} aria-label="Dismiss"><X size={16}/></button></div>}
     <div className="prototype-ribbon">DEVELOPMENT PREVIEW • PAYMENTS DISABLED</div>
   </div>
