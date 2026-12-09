@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
+import { auth, firebaseConfigured } from './firebase'
+import { createUserWithEmailAndPassword, onAuthStateChanged, sendPasswordResetEmail, signInWithEmailAndPassword, signOut, updateProfile } from 'firebase/auth'
 import { Canvas } from '@react-three/fiber'
 import { Float, Stars } from '@react-three/drei'
 import gsap from 'gsap'
@@ -43,6 +45,7 @@ export default function App() {
   const [search, setSearch] = useState('')
   const [mobileMenu, setMobileMenu] = useState(false)
   const [loginOpen, setLoginOpen] = useState(false)
+  const [loginMode, setLoginMode] = useState('signin')
   const [profileOpen, setProfileOpen] = useState(false)
   const [signedInUser, setSignedInUser] = useState(null)
   const [notice, setNotice] = useState('')
@@ -52,6 +55,14 @@ export default function App() {
   const [supportTab, setSupportTab] = useState('faq')
 
   useEffect(() => { gsap.fromTo('.hero-copy > *', { y: 24, opacity: 0 }, { y: 0, opacity: 1, duration: 0.8, stagger: 0.12, ease: 'power3.out' }) }, [active])
+
+  useEffect(() => {
+    if (!firebaseConfigured) return
+    return onAuthStateChanged(auth, user => {
+      setSignedInUser(user ? { uid: user.uid, email: user.email || '', displayName: user.displayName || '' } : null)
+      setProfileOpen(false)
+    })
+  }, [])
 
   // A tiny, premium UI tick generated locally with Web Audio (no external sound file).
   // Pointer-down keeps playback inside the user's gesture, including on mobile Safari.
@@ -104,8 +115,32 @@ export default function App() {
     setTimeout(() => document.getElementById('content')?.scrollIntoView({ behavior: 'smooth' }), 50)
   }
   function sendContact(e) { e.preventDefault(); setNotice('Enquiry preview submitted. Connect a secure backend to receive real messages.'); setForm({ name: '', contact: '', message: '' }) }
-  function submitLogin(e) { e.preventDefault(); setSignedInUser({ email: login.email.trim() }); setProfileOpen(false); setNotice('Preview sign-in complete. Real account authentication is not connected yet.'); setLoginOpen(false); setLogin({ email: '', password: '' }) }
-  function signOutPreview() { setSignedInUser(null); setProfileOpen(false); setNotice('You have signed out of this preview session.') }
+  async function submitLogin(e) {
+    e.preventDefault()
+    if (!firebaseConfigured) { setNotice('Firebase setup pending: add the VITE_FIREBASE_* values in Vercel, then redeploy.'); return }
+    try {
+      const credential = loginMode === 'signup'
+        ? await createUserWithEmailAndPassword(auth, login.email.trim(), login.password)
+        : await signInWithEmailAndPassword(auth, login.email.trim(), login.password)
+      if (loginMode === 'signup') await updateProfile(credential.user, { displayName: login.email.trim().split('@')[0] })
+      setSignedInUser({ uid: credential.user.uid, email: credential.user.email || '', displayName: credential.user.displayName || '' })
+      setProfileOpen(false); setNotice(loginMode === 'signup' ? 'Account created successfully.' : 'You are signed in.')
+      setLoginOpen(false); setLogin({ email: '', password: '' }); setLoginMode('signin')
+    } catch (error) {
+      const messages = { 'auth/invalid-credential': 'Email or password is incorrect.', 'auth/email-already-in-use': 'This email already has an account. Sign in instead.', 'auth/weak-password': 'Use a password with at least 6 characters.', 'auth/invalid-email': 'Enter a valid email address.', 'auth/too-many-requests': 'Too many attempts. Try again later.' }
+      setNotice(messages[error.code] || error.message || 'Authentication failed. Please try again.')
+    }
+  }
+  async function resetPassword() {
+    if (!firebaseConfigured) { setNotice('Firebase setup pending: add the VITE_FIREBASE_* values in Vercel, then redeploy.'); return }
+    if (!login.email.trim()) { setNotice('Enter your email first, then tap Forgot password.'); return }
+    try { await sendPasswordResetEmail(auth, login.email.trim()); setNotice('Password reset link sent. Check your email inbox.'); setLoginMode('signin') }
+    catch (error) { setNotice(error.code === 'auth/user-not-found' ? 'No account found for this email.' : error.message || 'Could not send reset email.') }
+  }
+  async function signOutPreview() {
+    try { if (firebaseConfigured) await signOut(auth); else setSignedInUser(null); setProfileOpen(false); setNotice('You have signed out.') }
+    catch (error) { setNotice(error.message || 'Could not sign out.') }
+  }
 
   return <div className="app-shell">
     <div className="ambient ambient-one"/><div className="ambient ambient-two"/>
@@ -133,7 +168,7 @@ export default function App() {
 
     <footer><a className="brand" href="#" onClick={e => {e.preventDefault();go('Home')}}><span className="brand-mark"><Crown size={17}/></span><span>GUILD<span className="brand-accent">VERSE</span><small>THE ELITE MARKETPLACE</small></span></a><span>© 2026 GUILDVERSE. COMMUNITY FIRST.</span><span>INDEPENDENT COMMUNITY PROJECT • NOT AFFILIATED WITH GARENA.</span></footer>
 
-    {loginOpen && <div className="modal-backdrop" onClick={() => setLoginOpen(false)}><form className="login-modal" onSubmit={submitLogin} onClick={e => e.stopPropagation()}><button type="button" className="modal-close" onClick={() => setLoginOpen(false)}><X/></button><div className="brand-mark large"><Crown/></div><div className="eyebrow">WELCOME BACK</div><h2>ENTER THE <span className="gradient-text">VERSE.</span></h2><label>Email<input type="email" required value={login.email} onChange={e => setLogin({...login,email:e.target.value})} placeholder="you@example.com"/></label><label>Password<input type="password" required value={login.password} onChange={e => setLogin({...login,password:e.target.value})} placeholder="Your password"/></label><button className="primary-btn full">Continue <ArrowUpRight size={16}/></button><small className="disclaimer">Preview only. Firebase authentication is not connected yet.</small></form></div>}
+    {loginOpen && <div className="modal-backdrop" onClick={() => setLoginOpen(false)}><form className="login-modal" onSubmit={submitLogin} onClick={e => e.stopPropagation()}><button type="button" className="modal-close" onClick={() => setLoginOpen(false)}><X/></button><div className="brand-mark large"><Crown/></div><div className="eyebrow">{loginMode === 'signup' ? 'CREATE YOUR ACCOUNT' : 'WELCOME BACK'}</div><h2>{loginMode === 'signup' ? <>JOIN THE <span className="gradient-text">VERSE.</span></> : <>ENTER THE <span className="gradient-text">VERSE.</span></>}</h2><label>Email<input type="email" required value={login.email} onChange={e => setLogin({...login,email:e.target.value})} placeholder="you@example.com"/></label><label>Password<input type="password" minLength="6" required value={login.password} onChange={e => setLogin({...login,password:e.target.value})} placeholder="At least 6 characters"/></label><button className="primary-btn full">{loginMode === 'signup' ? 'Create account' : 'Sign in'} <ArrowUpRight size={16}/></button>{loginMode === 'signin' && <button type="button" className="text-link auth-secondary" onClick={resetPassword}>Forgot password?</button>}<button type="button" className="text-link auth-secondary" onClick={() => setLoginMode(loginMode === 'signup' ? 'signin' : 'signup')}>{loginMode === 'signup' ? 'Already have an account? Sign in' : 'New here? Create an account'}</button>{!firebaseConfigured && <small className="disclaimer">Firebase configuration is pending. Add the VITE_FIREBASE_* values in Vercel to enable real accounts.</small>}</form></div>}
     {notice && <div className="toast" role="status">{notice}<button onClick={() => setNotice('')} aria-label="Dismiss"><X size={16}/></button></div>}
     <div className="prototype-ribbon">DESIGN PREVIEW • DEMO DATA</div>
   </div>
