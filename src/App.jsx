@@ -59,6 +59,9 @@ export default function App() {
   const [ordersReady, setOrdersReady] = useState(!firebaseConfigured)
   const [form, setForm] = useState({ name: '', contact: '', message: '' })
   const [login, setLogin] = useState({ email: '', password: '' })
+  const [adminOtpRequired, setAdminOtpRequired] = useState(false)
+  const [adminOtp, setAdminOtp] = useState('')
+  const [adminOtpBusy, setAdminOtpBusy] = useState(false)
   const [supportTab, setSupportTab] = useState('faq')
   const [supportTickets, setSupportTickets] = useState([])
   const [ticketForm, setTicketForm] = useState({ subject: '', message: '', orderId: '' })
@@ -112,8 +115,15 @@ export default function App() {
         setOrder(null)
       }
       setOrdersReady(true)
-      // Temporary admin allowlist: only the verified owner email is treated as admin.
-      const adminClaim = Boolean(user?.emailVerified && user.email?.toLowerCase() === ADMIN_EMAIL)
+      let adminClaim = false
+      if (user && user.email?.toLowerCase() === ADMIN_EMAIL && user.emailVerified) {
+        try {
+          const tokenResult = await getIdTokenResult(user)
+          adminClaim = tokenResult.claims.admin === true
+        } catch (error) {
+          console.warn('Could not read admin authorization claim:', error)
+        }
+      }
       setSignedInUser(user ? { uid: user.uid, email: user.email || '', displayName: user.displayName || '', isAdmin: adminClaim } : null)
       setProfileOpen(false)
       if (!user || !db) return
@@ -730,24 +740,78 @@ export default function App() {
     e.preventDefault()
     if (!firebaseConfigured) { setNotice('Firebase setup pending: add the VITE_FIREBASE_* values in Vercel, then redeploy.'); return }
     try {
+      if (hiddenAdminLogin && loginMode !== 'signin') {
+        setLoginMode('signin')
+        setNotice('Admin access uses your existing account. Please sign in.')
+        return
+      }
       const credential = loginMode === 'signup'
         ? await createUserWithEmailAndPassword(auth, login.email.trim(), login.password)
         : await signInWithEmailAndPassword(auth, login.email.trim(), login.password)
       if (loginMode === 'signup') await updateProfile(credential.user, { displayName: login.email.trim().split('@')[0] })
-      // Temporary admin allowlist; Firebase email verification is required.
-      const isAdmin = Boolean(credential.user.emailVerified && credential.user.email?.toLowerCase() === ADMIN_EMAIL)
-      if (hiddenAdminLogin && !isAdmin) {
-        await signOut(auth)
-        setNotice('This account is not authorised for the admin dashboard.')
+      if (hiddenAdminLogin) {
+        if (credential.user.email?.toLowerCase() !== ADMIN_EMAIL || !credential.user.emailVerified) {
+          await signOut(auth)
+          setNotice('Admin account not authorised. Use the verified owner Gmail account.')
+          return
+        }
+        const idToken = await credential.user.getIdToken()
+        const response = await fetch('/api/admin-otp', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + idToken },
+          body: JSON.stringify({ action: 'send' })
+        })
+        const result = await response.json().catch(() => ({}))
+        if (!response.ok) throw new Error(result.error || 'Could not send admin OTP.')
+        setAdminOtpRequired(true)
+        setAdminOtp('')
+        setNotice('6-digit admin OTP sent to your authorised Gmail. Check Inbox and Spam.')
         return
       }
-      setSignedInUser({ uid: credential.user.uid, email: credential.user.email || '', displayName: credential.user.displayName || '', isAdmin })
-      setProfileOpen(false); setNotice(loginMode === 'signup' ? 'Account created successfully.' : (hiddenAdminLogin ? 'Admin access verified.' : 'You are signed in.'))
-      if (hiddenAdminLogin && isAdmin) setActive('Admin')
-      setLoginOpen(false); setHiddenAdminLogin(false); setLogin({ email: '', password: '' }); setLoginMode('signin')
+      setSignedInUser({ uid: credential.user.uid, email: credential.user.email || '', displayName: credential.user.displayName || '', isAdmin: false })
+      setProfileOpen(false)
+      setNotice(loginMode === 'signup' ? 'Account created successfully.' : 'You are signed in.')
+      setLoginOpen(false)
+      setLogin({ email: '', password: '' })
+      setLoginMode('signin')
     } catch (error) {
       const messages = { 'auth/invalid-credential': 'Email or password is incorrect.', 'auth/email-already-in-use': 'This email already has an account. Sign in instead.', 'auth/weak-password': 'Use a password with at least 6 characters.', 'auth/invalid-email': 'Enter a valid email address.', 'auth/too-many-requests': 'Too many attempts. Try again later.' }
       setNotice(messages[error.code] || error.message || 'Authentication failed. Please try again.')
+    }
+  }
+  async function verifyAdminOtp(e) {
+    e.preventDefault()
+    if (!/^\\d{6}$/.test(adminOtp)) { setNotice('Enter the 6-digit code from your Gmail.'); return }
+    const user = auth.currentUser
+    if (!user || user.email?.toLowerCase() !== ADMIN_EMAIL) { setNotice('Admin sign-in expired. Please sign in again.'); setAdminOtpRequired(false); return }
+    setAdminOtpBusy(true)
+    try {
+      const idToken = await user.getIdToken()
+      const response = await fetch('/api/admin-otp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + idToken },
+        body: JSON.stringify({ action: 'verify', code: adminOtp })
+      })
+      const result = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(result.error || 'OTP verification failed.')
+      await user.getIdToken(true)
+      const tokenResult = await getIdTokenResult(user)
+      const isAdmin = tokenResult.claims.admin === true
+      if (!isAdmin) throw new Error('Admin permission was not applied. Please try again.')
+      setSignedInUser({ uid: user.uid, email: user.email || '', displayName: user.displayName || '', isAdmin: true })
+      setActive('Admin')
+      setProfileOpen(false)
+      setLoginOpen(false)
+      setHiddenAdminLogin(false)
+      setAdminOtpRequired(false)
+      setAdminOtp('')
+      setLogin({ email: '', password: '' })
+      setLoginMode('signin')
+      setNotice('Admin OTP verified. Dashboard access granted.')
+    } catch (error) {
+      setNotice(error.message || 'Could not verify admin OTP.')
+    } finally {
+      setAdminOtpBusy(false)
     }
   }
   async function resetPassword() {
@@ -792,7 +856,7 @@ export default function App() {
 
     <footer><a className="brand" href="#" aria-label="GUILD SHOP home" onClick={handleFooterBrandTap}><span className="brand-mark"><Crown size={17}/></span><span>GUILD<span className="brand-accent">SHOP</span><small>THE ELITE MARKETPLACE</small></span></a><div className="footer-legal"><button onClick={() => go('Terms')}>Terms</button><button onClick={() => go('Privacy')}>Privacy</button><button onClick={() => go('Refund Policy')}>Refunds</button></div><span>© 2026 GUILD SHOP. COMMUNITY FIRST.</span><span>INDEPENDENT COMMUNITY PROJECT • NOT AFFILIATED WITH GARENA.</span></footer>
 
-    {loginOpen && <div className="modal-backdrop" onClick={() => setLoginOpen(false)}><form className="login-modal" onSubmit={submitLogin} onClick={e => e.stopPropagation()}><button type="button" className="modal-close" onClick={() => setLoginOpen(false)}><X/></button><div className="brand-mark large"><Crown/></div><div className="eyebrow">{hiddenAdminLogin ? 'PRIVATE ADMIN ACCESS' : loginMode === 'signup' ? 'CREATE YOUR ACCOUNT' : 'WELCOME BACK'}</div><h2>{hiddenAdminLogin ? <>ADMIN <span className="gradient-text">SIGN IN.</span></> : loginMode === 'signup' ? <>JOIN THE <span className="gradient-text">SHOP.</span></> : <>ENTER THE <span className="gradient-text">SHOP.</span></>}</h2><label>Email<input type="email" required value={login.email} onChange={e => setLogin({...login,email:e.target.value})} placeholder="you@example.com"/></label><label>Password<input type="password" minLength="6" required value={login.password} onChange={e => setLogin({...login,password:e.target.value})} placeholder="At least 6 characters"/></label><button className="primary-btn full">{loginMode === 'signup' ? 'Create account' : 'Sign in'} <ArrowUpRight size={16}/></button><button type="button" className="text-link auth-secondary forgot-password-link" onClick={() => { setLoginMode('signin'); resetPassword() }}>Forgot password?</button>{!hiddenAdminLogin && <button type="button" className="text-link auth-secondary" onClick={() => setLoginMode(loginMode === 'signup' ? 'signin' : 'signup')}>{loginMode === 'signup' ? 'Already have an account? Sign in' : 'New here? Create an account'}</button>}{!firebaseConfigured && <small className="disclaimer">Firebase configuration is pending. Add the VITE_FIREBASE_* values in Vercel to enable real accounts.</small>}</form></div>}
+    {loginOpen && <div className="modal-backdrop" onClick={() => { setLoginOpen(false); setAdminOtpRequired(false); setAdminOtp(''); if (hiddenAdminLogin && auth.currentUser) signOut(auth).catch(() => {}) }}><form className="login-modal" onSubmit={submitLogin} onClick={e => e.stopPropagation()}><button type="button" className="modal-close" onClick={() => setLoginOpen(false)}><X/></button><div className="brand-mark large"><Crown/></div><div className="eyebrow">{hiddenAdminLogin ? 'PRIVATE ADMIN ACCESS' : loginMode === 'signup' ? 'CREATE YOUR ACCOUNT' : 'WELCOME BACK'}</div><h2>{hiddenAdminLogin ? <>ADMIN <span className="gradient-text">SIGN IN.</span></> : loginMode === 'signup' ? <>JOIN THE <span className="gradient-text">SHOP.</span></> : <>ENTER THE <span className="gradient-text">SHOP.</span></>}</h2>{!adminOtpRequired ? <><label>Email<input type="email" required value={login.email} onChange={e => setLogin({...login,email:e.target.value})} placeholder="you@example.com"/></label><label>Password<input type="password" minLength="6" required value={login.password} onChange={e => setLogin({...login,password:e.target.value})} placeholder="At least 6 characters"/></label><button className="primary-btn full">{loginMode === 'signup' ? 'Create account' : 'Sign in'} <ArrowUpRight size={16}/></button><button type="button" className="text-link auth-secondary forgot-password-link" onClick={() => { setLoginMode('signin'); resetPassword() }}>Forgot password?</button></> : <><label>6-DIGIT GMAIL OTP<input type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength="6" required value={adminOtp} onChange={e => setAdminOtp(e.target.value.replace(/\\D/g, '').slice(0,6))} placeholder="Enter 6-digit code"/></label><button className="primary-btn full" type="button" disabled={adminOtpBusy || adminOtp.length !== 6} onClick={verifyAdminOtp}>{adminOtpBusy ? 'Verifying…' : 'Verify OTP & open dashboard'} <ShieldCheck size={16}/></button><button type="button" className="text-link auth-secondary" disabled={adminOtpBusy} onClick={async () => { const user = auth.currentUser; if (!user) return; try { const token = await user.getIdToken(); const response = await fetch('/api/admin-otp', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify({ action: 'send' }) }); const data = await response.json().catch(() => ({})); if (!response.ok) throw new Error(data.error || 'Could not resend OTP.'); setNotice('A new OTP has been sent to your Gmail.') } catch (error) { setNotice(error.message || 'Could not resend OTP.') } }}>Resend OTP</button></>}{!hiddenAdminLogin && <button type="button" className="text-link auth-secondary" onClick={() => setLoginMode(loginMode === 'signup' ? 'signin' : 'signup')}>{loginMode === 'signup' ? 'Already have an account? Sign in' : 'New here? Create an account'}</button>}{!firebaseConfigured && <small className="disclaimer">Firebase configuration is pending. Add the VITE_FIREBASE_* values in Vercel to enable real accounts.</small>}</form></div>}
     {notice && <div className="toast" role="status">{notice}<button onClick={() => setNotice('')} aria-label="Dismiss"><X size={16}/></button></div>}
     <div className="prototype-ribbon">DEVELOPMENT PREVIEW • PAYMENTS DISABLED</div>
   </div>
