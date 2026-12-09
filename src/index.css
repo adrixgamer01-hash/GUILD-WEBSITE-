@@ -55,3 +55,8 @@
 .avatar-frame .avatar-fallback-icon{display:none}
 .avatar-frame.avatar-fallback{background:#ff0033}
 .avatar-frame.avatar-fallback .avatar-fallback-icon{display:block}
+
+/* Keep creator channel and announcements immediately below the navigation */
+.home-community-top{position:relative;z-index:2;max-width:1180px;margin:0 auto;padding:24px 5% 0}
+.home-community-top .community-panel{margin:0}
+@media(max-width:620px){.home-community-top{padding:16px 6% 0}.home-community-top .community-panel{gap:10px}}
