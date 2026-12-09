@@ -32,3 +32,19 @@
   .card-body{padding:13px 14px}
   .card-stats{margin:11px 0;padding-bottom:10px}
 }
+
+
+/* Home creator channel and announcement board */
+.community-panel{display:grid;grid-template-columns:1fr;gap:13px;margin:0 0 42px}
+.community-youtube{display:flex;align-items:center;gap:15px;padding:17px 19px;border:1px solid rgba(255,255,255,.11);border-radius:12px;background:linear-gradient(105deg,rgba(255,255,255,.065),rgba(255,255,255,.018))}
+.youtube-mark{width:48px;height:48px;flex:0 0 48px;display:grid;place-items:center;border-radius:12px;background:#ff0033;color:#fff;box-shadow:0 8px 24px #ff003333}
+.community-copy{display:grid;gap:4px;min-width:0}
+.community-copy strong{font-family:'Barlow Condensed';font-size:24px;letter-spacing:.7px}
+.community-copy small{font-size:10px;color:var(--muted)}
+.youtube-visit{margin-left:auto;display:flex;align-items:center;gap:7px;padding:10px 13px;border-radius:7px;background:#ff0033;color:white;text-decoration:none;font-size:10px;font-weight:800;white-space:nowrap}
+.updates-banner{position:relative;overflow:hidden;padding:20px 22px;border:1px solid #9b72ff55;border-radius:12px;background:radial-gradient(ellipse at 90% 10%,#875cff28,transparent 45%),linear-gradient(110deg,#171326,#101321)}
+.updates-tag{display:flex;align-items:center;gap:7px;color:#c4aaff;font-size:9px;font-weight:900;letter-spacing:1.8px}
+.updates-banner>strong{display:block;margin-top:12px;font-family:'Barlow Condensed';font-size:27px;letter-spacing:.5px}
+.updates-banner p{margin:6px 0 0;color:#aaa8bb;font-size:11px;line-height:1.6}
+.updates-live{display:inline-block;margin-top:13px;padding:5px 8px;border:1px solid #9b72ff55;border-radius:4px;color:#c8b5ff;font-size:7px;font-weight:800;letter-spacing:1.4px}
+@media(max-width:620px){.community-panel{margin-bottom:32px}.community-youtube{gap:11px;padding:13px}.youtube-mark{width:42px;height:42px;flex-basis:42px}.community-copy strong{font-size:21px}.community-copy small{font-size:9px;max-width:175px}.youtube-visit{padding:9px 10px;font-size:9px}.updates-banner{padding:17px}.updates-banner>strong{font-size:24px}}
