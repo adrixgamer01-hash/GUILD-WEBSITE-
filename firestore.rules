@@ -41,14 +41,15 @@ service cloud.firestore {
       allow read: if isAdmin() || (signedIn() && resource.data.userId == request.auth.uid);
       allow create: if signedIn()
         && request.resource.data.userId == request.auth.uid
-        && request.resource.data.keys().hasOnly(['userId', 'item', 'amount', 'status', 'date', 'step', 'buyerConfirmed', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['userId', 'item', 'requestedGuildName', 'amount', 'status', 'date', 'step', 'buyerConfirmed', 'createdAt'])
         && request.resource.data.item is string
         && request.resource.data.item.size() > 0
         && request.resource.data.item.size() <= 120
         && request.resource.data.amount is number
         && request.resource.data.amount >= 0
-        && request.resource.data.status == 'Request received'
-        && request.resource.data.step == 0
+        && (!('requestedGuildName' in request.resource.data) || (request.resource.data.requestedGuildName is string && request.resource.data.requestedGuildName.size() > 0 && request.resource.data.requestedGuildName.size() <= 24))
+        && request.resource.data.status == 'Payment pending'
+        && request.resource.data.step == 1
         && request.resource.data.buyerConfirmed == false;
       allow update: if isAdmin()
         || (signedIn()
