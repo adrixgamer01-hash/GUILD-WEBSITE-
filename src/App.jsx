@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
-import { auth, firebaseConfigured } from './firebase'
+import { auth, db, firebaseConfigured } from './firebase'
+import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore'
 import { createUserWithEmailAndPassword, onAuthStateChanged, sendPasswordResetEmail, signInWithEmailAndPassword, signOut, updateProfile } from 'firebase/auth'
 import { Canvas } from '@react-three/fiber'
 import { Float, Stars } from '@react-three/drei'
@@ -58,9 +59,24 @@ export default function App() {
 
   useEffect(() => {
     if (!firebaseConfigured) return
-    return onAuthStateChanged(auth, user => {
+    return onAuthStateChanged(auth, async user => {
       setSignedInUser(user ? { uid: user.uid, email: user.email || '', displayName: user.displayName || '' } : null)
       setProfileOpen(false)
+      if (!user || !db) return
+      try {
+        const profileRef = doc(db, 'users', user.uid)
+        const profileSnap = await getDoc(profileRef)
+        if (!profileSnap.exists()) {
+          await setDoc(profileRef, {
+            displayName: user.displayName || user.email?.split('@')[0] || '',
+            email: user.email || '',
+            createdAt: serverTimestamp(),
+            photoURL: user.photoURL || ''
+          })
+        }
+      } catch (error) {
+        console.warn('Firestore profile sync is waiting for published security rules:', error)
+      }
     })
   }, [])
 
@@ -147,7 +163,7 @@ export default function App() {
     <header className="topbar">
       <a className="brand" href="#" onClick={e => {e.preventDefault();go('Home')}}><span className="brand-mark"><Crown size={19}/></span><span>GUILD<span className="brand-accent">VERSE</span><small>THE ELITE MARKETPLACE</small></span></a>
       <nav className={mobileMenu ? 'nav-links open' : 'nav-links'}>{nav.map(n => <button key={n} className={active === n ? 'nav-item active' : 'nav-item'} onClick={() => go(n)}>{n}</button>)}</nav>
-      <div className="top-actions">{signedInUser ? <div className="profile-wrap"><button className="profile-trigger" onClick={() => setProfileOpen(!profileOpen)} aria-label="Open profile menu" aria-expanded={profileOpen}><UserRound size={18}/><span>Profile</span><ChevronRight size={14}/></button>{profileOpen && <div className="profile-dropdown"><div className="profile-heading"><span className="profile-avatar"><UserRound size={21}/></span><div><strong>My Account</strong><small>Preview account</small></div></div><div className="profile-detail"><small>EMAIL ADDRESS</small><strong>{signedInUser.email}</strong></div><div className="profile-detail"><small>ACCOUNT STATUS</small><strong className="profile-status">Signed in · Preview</strong></div><button className="profile-menu-item" onClick={() => { setProfileOpen(false); go("My Orders") }}><Package size={15}/> My orders <ChevronRight size={14}/></button><button className="profile-menu-item" onClick={() => { setProfileOpen(false); go("Support") }}><Headset size={15}/> Help & support <ChevronRight size={14}/></button><button className="profile-signout" onClick={signOutPreview}>Sign out</button><small className="profile-footnote">Real account details will appear after Firebase authentication is connected.</small></div>}</div> : <button className="login-btn" onClick={() => { setLoginMode("signin"); setLoginOpen(true) }}>Sign in <ArrowUpRight size={15}/></button>}<button className="menu-btn" onClick={() => setMobileMenu(!mobileMenu)} aria-label="Toggle menu">{mobileMenu ? <X/> : <Menu/>}</button></div>
+      <div className="top-actions">{signedInUser ? <div className="profile-wrap"><button className="profile-trigger" onClick={() => setProfileOpen(!profileOpen)} aria-label="Open profile menu" aria-expanded={profileOpen}><UserRound size={18}/><span>Profile</span><ChevronRight size={14}/></button>{profileOpen && <div className="profile-dropdown"><div className="profile-heading"><span className="profile-avatar"><UserRound size={21}/></span><div><strong>{signedInUser.displayName || 'My Account'}</strong><small>Firebase account</small></div></div><div className="profile-detail"><small>EMAIL ADDRESS</small><strong>{signedInUser.email}</strong></div><div className="profile-detail"><small>ACCOUNT STATUS</small><strong className="profile-status">Signed in securely</strong></div><button className="profile-menu-item" onClick={() => { setProfileOpen(false); go("My Orders") }}><Package size={15}/> My orders <ChevronRight size={14}/></button><button className="profile-menu-item" onClick={() => { setProfileOpen(false); go("Support") }}><Headset size={15}/> Help & support <ChevronRight size={14}/></button><button className="profile-signout" onClick={signOutPreview}>Sign out</button><small className="profile-footnote">Your sign-in is connected to Firebase. Profile storage activates after Firestore rules are published.</small></div>}</div> : <button className="login-btn" onClick={() => { setLoginMode("signin"); setLoginOpen(true) }}>Sign in <ArrowUpRight size={15}/></button>}<button className="menu-btn" onClick={() => setMobileMenu(!mobileMenu)} aria-label="Toggle menu">{mobileMenu ? <X/> : <Menu/>}</button></div>
     </header>
 
     <main>
