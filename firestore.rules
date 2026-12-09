@@ -47,7 +47,7 @@ service cloud.firestore {
         && request.resource.data.item.size() <= 120
         && request.resource.data.amount is number
         && request.resource.data.amount >= 0
-        && (!('requestedGuildName' in request.resource.data) || (request.resource.data.requestedGuildName is string && request.resource.data.requestedGuildName.size() > 0 && request.resource.data.requestedGuildName.size() <= 24))
+        && (!('requestedGuildName' in request.resource.data) || (request.resource.data.requestedGuildName is string && request.resource.data.requestedGuildName.size() > 0 && request.resource.data.requestedGuildName.size() <= 12))
         && request.resource.data.status == 'Payment pending'
         && request.resource.data.step == 1
         && request.resource.data.buyerConfirmed == false;
