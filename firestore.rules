@@ -59,6 +59,26 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['buyerConfirmed', 'buyerConfirmedAt']));
       allow delete: if isAdmin();
     }
+
+    // Preview wallet: customers can create pending deposit requests only.
+    // Only admins can approve requests or change wallet balances.
+    match /wallet_deposits/{depositId} {
+      allow read: if isAdmin() || (signedIn() && resource.data.userId == request.auth.uid);
+      allow create: if signedIn()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.amount is int
+        && request.resource.data.amount >= 50
+        && request.resource.data.method in ['UPI', 'QR Code', 'Debit/Credit Card', 'Net Banking', 'Wallets']
+        && request.resource.data.status == 'Pending'
+        && request.resource.data.mode == 'preview_manual_review'
+        && request.resource.data.keys().hasOnly(['userId', 'amount', 'method', 'status', 'mode', 'createdAt']);
+      allow update, delete: if isAdmin();
+    }
+    match /wallets/{userId} {
+      allow read: if isAdmin() || (signedIn() && request.auth.uid == userId);
+      allow create, update, delete: if isAdmin();
+    }
+
     match /payments/{paymentId} {
       allow read: if isAdmin() || (signedIn() && resource.data.userId == request.auth.uid);
       allow write: if false;
