@@ -296,3 +296,14 @@
 .admin-workflow-card>p{margin:0;color:#b9b3cb;font-size:10px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}
 .admin-workflow-card .admin-row-actions{flex-wrap:wrap}
 @media(max-width:620px){.admin-workflow-top{flex-direction:column}.admin-workflow-controls{align-items:flex-start;flex-direction:column}.admin-workflow-card{padding:13px 0}.admin-workflow-card .admin-row-actions .outline-btn{flex:1}}
+
+
+/* Footer legal navigation and readable policy pages */
+.footer-legal{display:flex;align-items:center;justify-content:center;gap:15px;flex-wrap:wrap}
+.footer-legal button{border:0;background:transparent;color:#b8a9e8;font-size:9px;cursor:pointer;padding:5px}
+.footer-legal button:hover{color:#fff;text-decoration:underline}
+.legal-copy{max-width:850px;margin:24px 0;padding:22px;border:1px solid var(--line);border-radius:12px;background:linear-gradient(145deg,#ffffff09,#ffffff03)}
+.legal-copy h3{margin:18px 0 7px;color:#e5dcff;font-size:13px}
+.legal-copy h3:first-child{margin-top:0}
+.legal-copy p{margin:0;color:#b8b2c9;font-size:11px;line-height:1.8}
+@media(max-width:620px){.footer-legal{gap:8px}.legal-copy{padding:16px}.legal-copy p{font-size:10px}}
