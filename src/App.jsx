@@ -43,6 +43,8 @@ export default function App() {
   const [search, setSearch] = useState('')
   const [mobileMenu, setMobileMenu] = useState(false)
   const [loginOpen, setLoginOpen] = useState(false)
+  const [profileOpen, setProfileOpen] = useState(false)
+  const [signedInUser, setSignedInUser] = useState(null)
   const [notice, setNotice] = useState('')
   const [order, setOrder] = useState(null)
   const [form, setForm] = useState({ name: '', contact: '', message: '' })
@@ -102,14 +104,15 @@ export default function App() {
     setTimeout(() => document.getElementById('content')?.scrollIntoView({ behavior: 'smooth' }), 50)
   }
   function sendContact(e) { e.preventDefault(); setNotice('Enquiry preview submitted. Connect a secure backend to receive real messages.'); setForm({ name: '', contact: '', message: '' }) }
-  function submitLogin(e) { e.preventDefault(); setNotice('Sign-in preview only. Secure authentication is not connected yet.'); setLoginOpen(false) }
+  function submitLogin(e) { e.preventDefault(); setSignedInUser({ email: login.email.trim() }); setProfileOpen(false); setNotice('Preview sign-in complete. Real account authentication is not connected yet.'); setLoginOpen(false); setLogin({ email: '', password: '' }) }
+  function signOutPreview() { setSignedInUser(null); setProfileOpen(false); setNotice('You have signed out of this preview session.') }
 
   return <div className="app-shell">
     <div className="ambient ambient-one"/><div className="ambient ambient-two"/>
     <header className="topbar">
       <a className="brand" href="#" onClick={e => {e.preventDefault();go('Home')}}><span className="brand-mark"><Crown size={19}/></span><span>GUILD<span className="brand-accent">VERSE</span><small>THE ELITE MARKETPLACE</small></span></a>
       <nav className={mobileMenu ? 'nav-links open' : 'nav-links'}>{nav.map(n => <button key={n} className={active === n ? 'nav-item active' : 'nav-item'} onClick={() => go(n)}>{n}</button>)}</nav>
-      <div className="top-actions"><button className="login-btn" onClick={() => setLoginOpen(true)}>Sign in <ArrowUpRight size={15}/></button><button className="menu-btn" onClick={() => setMobileMenu(!mobileMenu)} aria-label="Toggle menu">{mobileMenu ? <X/> : <Menu/>}</button></div>
+      <div className="top-actions">{signedInUser ? <div className="profile-wrap"><button className="profile-trigger" onClick={() => setProfileOpen(!profileOpen)} aria-label="Open profile menu" aria-expanded={profileOpen}><UserRound size={18}/><span>Profile</span><ChevronRight size={14}/></button>{profileOpen && <div className="profile-dropdown"><div className="profile-heading"><span className="profile-avatar"><UserRound size={21}/></span><div><strong>My Account</strong><small>Preview account</small></div></div><div className="profile-detail"><small>EMAIL ADDRESS</small><strong>{signedInUser.email}</strong></div><div className="profile-detail"><small>ACCOUNT STATUS</small><strong className="profile-status">Signed in · Preview</strong></div><button className="profile-menu-item" onClick={() => { setProfileOpen(false); go("My Orders") }}><Package size={15}/> My orders <ChevronRight size={14}/></button><button className="profile-menu-item" onClick={() => { setProfileOpen(false); go("Support") }}><Headset size={15}/> Help & support <ChevronRight size={14}/></button><button className="profile-signout" onClick={signOutPreview}>Sign out</button><small className="profile-footnote">Real account details will appear after Firebase authentication is connected.</small></div>}</div> : <button className="login-btn" onClick={() => setLoginOpen(true)}>Sign in <ArrowUpRight size={15}/></button>}<button className="menu-btn" onClick={() => setMobileMenu(!mobileMenu)} aria-label="Toggle menu">{mobileMenu ? <X/> : <Menu/>}</button></div>
     </header>
 
     <main>
