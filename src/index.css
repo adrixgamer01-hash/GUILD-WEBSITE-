@@ -163,3 +163,18 @@
   .guild-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
   .guild-grid > .guild-card{width:100%;max-width:none;margin:0}
 }
+
+
+/* Home page: latest guilds followed by a clear full-collection entry point */
+.explore-all-panel{
+  margin-top:22px;padding:24px 26px;border:1px solid rgba(155,114,255,.34);
+  border-radius:12px;background:radial-gradient(ellipse at 85% 20%,#875cff20,transparent 45%),linear-gradient(110deg,#171326,#101321);
+  display:flex;align-items:center;justify-content:space-between;gap:20px;
+}
+.explore-all-panel h3{font-family:'Barlow Condensed';font-size:30px;letter-spacing:.7px;margin:7px 0}
+.explore-all-panel p{color:var(--muted);font-size:11px;line-height:1.6;margin:0}
+.explore-all-panel .primary-btn{flex:0 0 auto}
+@media(max-width:620px){
+  .explore-all-panel{padding:18px;align-items:flex-start;flex-direction:column;gap:14px}
+  .explore-all-panel h3{font-size:26px}
+}
