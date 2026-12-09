@@ -267,3 +267,13 @@
 .danger-btn{border-color:#ff777755;color:#ffaaaa}
 @media(max-width:850px){.admin-guild-form{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:620px){.admin-guild-form{grid-template-columns:1fr}.admin-wide{grid-column:auto}.admin-guild-row{grid-template-columns:1fr auto}.admin-row-actions{grid-column:1/-1}.admin-row-actions .outline-btn{flex:1;justify-content:center}}
+
+
+/* Guild editing and announcement publishing */
+.admin-cancel-edit{display:inline-flex;align-items:center;justify-content:center;margin-left:10px;color:#d6c8ff;text-decoration:underline;cursor:pointer;font-size:10px}
+.announcement-form{grid-template-columns:repeat(2,minmax(0,1fr))}
+.public-announcement{max-width:1120px;margin:0 auto 12px;padding:15px 18px;border:1px solid #9d79ff55;border-radius:10px;background:linear-gradient(100deg,#9b72ff18,#52d8e610);display:grid;gap:6px}
+.public-announcement .eyebrow{display:flex;align-items:center;gap:6px;margin:0;font-size:8px}
+.public-announcement strong{font-size:14px;color:#f1eaff}
+.public-announcement p{margin:0;color:#bcb6d0;font-size:10px;line-height:1.65;white-space:pre-wrap}
+@media(max-width:620px){.announcement-form{grid-template-columns:1fr}.public-announcement{margin:0 0 10px;padding:13px}}
