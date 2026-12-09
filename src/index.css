@@ -251,3 +251,19 @@
 /* Restricted GuildVerse admin dashboard */
 .admin-toolbar{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:26px 0 18px}.admin-metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:18px 0 22px}.admin-metrics>div,.admin-panel{padding:20px;border:1px solid var(--line);border-radius:10px;background:linear-gradient(145deg,#ffffff0b,#ffffff03);min-width:0}.admin-metrics small,.admin-metrics strong{display:block}.admin-metrics small{font-size:8px;letter-spacing:1.4px;color:var(--muted)}.admin-metrics strong{font-family:'Barlow Condensed';font-size:34px;margin-top:9px}.admin-columns{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}.admin-panel{margin:0 0 16px}.admin-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:13px 0;border-bottom:1px solid var(--line);font-size:10px}.admin-row:last-child{border-bottom:0}.admin-row>div{min-width:0}.admin-row strong,.admin-row small{display:block;overflow-wrap:anywhere}.admin-row small{font-size:8px;color:var(--muted);margin-top:5px}.admin-row>span{color:#c9b8ff;text-align:right;overflow-wrap:anywhere}
 @media(max-width:700px){.admin-metrics{grid-template-columns:repeat(2,1fr)}.admin-columns{grid-template-columns:1fr}.admin-toolbar{align-items:flex-start;flex-direction:column}.admin-row{align-items:flex-start}}
+
+
+/* Admin guild catalogue management */
+.admin-create-panel{margin:24px 0}
+.admin-guild-form{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;margin-top:18px}
+.admin-guild-form label{display:grid;gap:7px;color:#b5b1c8;font-size:10px}
+.admin-guild-form input,.admin-guild-form select,.admin-guild-form textarea{width:100%;min-width:0;padding:11px 12px;border-radius:7px;border:1px solid var(--line);background:#ffffff08;color:#fff;outline:0}
+.admin-guild-form select option{background:#171528;color:#fff}
+.admin-guild-form input:focus,.admin-guild-form select:focus,.admin-guild-form textarea:focus{border-color:#9d79ff}
+.admin-wide{grid-column:1/-1}
+.admin-guild-row{grid-template-columns:minmax(0,1fr) auto auto;align-items:center}
+.admin-row-actions{display:flex;gap:8px}
+.admin-row-actions .outline-btn{margin:0;padding:8px 10px;font-size:9px}
+.danger-btn{border-color:#ff777755;color:#ffaaaa}
+@media(max-width:850px){.admin-guild-form{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:620px){.admin-guild-form{grid-template-columns:1fr}.admin-wide{grid-column:auto}.admin-guild-row{grid-template-columns:1fr auto}.admin-row-actions{grid-column:1/-1}.admin-row-actions .outline-btn{flex:1;justify-content:center}}
