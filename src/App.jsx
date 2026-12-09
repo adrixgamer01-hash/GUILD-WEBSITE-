@@ -21,6 +21,7 @@ const guilds = [
 const packages = [{ name: 'STARTER', value: '10,000', price: 99 }, { name: 'BOOST', value: '50,000', price: 399, hot: true }, { name: 'ELITE', value: '1,00,000', price: 699 }]
 const money = n => '₹' + Number(n).toLocaleString('en-IN')
 const demoOrder = { id: 'GV-2026-001', item: 'NIGHT RAIDERS', amount: 4999, status: 'Transfer review', date: 'Demo order', step: 2 }
+const ADMIN_EMAIL = 'adrixgamer01@gmail.com'
 
 const Scene = lazy(() => import('./Scene'))
 
@@ -111,11 +112,8 @@ export default function App() {
         setOrder(null)
       }
       setOrdersReady(true)
-      let adminClaim = false
-      if (user) {
-        try { const tokenResult = await getIdTokenResult(user, true); adminClaim = tokenResult.claims.admin === true }
-        catch (error) { console.warn('Could not read admin claim:', error) }
-      }
+      // Temporary admin allowlist: only the verified owner email is treated as admin.
+      const adminClaim = Boolean(user?.emailVerified && user.email?.toLowerCase() === ADMIN_EMAIL)
       setSignedInUser(user ? { uid: user.uid, email: user.email || '', displayName: user.displayName || '', isAdmin: adminClaim } : null)
       setProfileOpen(false)
       if (!user || !db) return
@@ -736,8 +734,8 @@ export default function App() {
         ? await createUserWithEmailAndPassword(auth, login.email.trim(), login.password)
         : await signInWithEmailAndPassword(auth, login.email.trim(), login.password)
       if (loginMode === 'signup') await updateProfile(credential.user, { displayName: login.email.trim().split('@')[0] })
-      const tokenResult = await getIdTokenResult(credential.user, true)
-      const isAdmin = tokenResult.claims.admin === true
+      // Temporary admin allowlist; Firebase email verification is required.
+      const isAdmin = Boolean(credential.user.emailVerified && credential.user.email?.toLowerCase() === ADMIN_EMAIL)
       if (hiddenAdminLogin && !isAdmin) {
         await signOut(auth)
         setNotice('This account is not authorised for the admin dashboard.')
