@@ -68,7 +68,7 @@ service cloud.firestore {
         && request.resource.data.userId == request.auth.uid
         && request.resource.data.amount is int
         && request.resource.data.amount >= 50
-        && request.resource.data.method in ['UPI', 'QR Code', 'Debit/Credit Card', 'Net Banking', 'Wallets']
+        && request.resource.data.method in ['Google Pay', 'PhonePe', 'Paytm', 'BHIM', 'FamPay', 'QR Code', 'Debit/Credit Card', 'Net Banking']
         && request.resource.data.status == 'Pending'
         && request.resource.data.mode == 'preview_manual_review'
         && request.resource.data.keys().hasOnly(['userId', 'amount', 'method', 'status', 'mode', 'createdAt']);
