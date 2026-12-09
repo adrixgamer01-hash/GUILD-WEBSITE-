@@ -399,7 +399,7 @@ export default function App() {
         setAdminData({ guilds: rows(guildSnap), orders: rows(orderSnap), tickets: rows(ticketSnap), stock: rows(stockSnap), deposits: rows(depositSnap).sort((a,b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0)), users: rows(userSnap).sort((a,b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0)) })
         setAdminAnnouncements(rows(announcementSnap).sort((a,b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0)))
       })
-      .catch(error => { if (!cancelled) setAdminError('Admin data could not load. Check that the Firebase admin custom claim and Firestore rules are configured.'); console.warn('Admin dashboard read failed:', error) })
+      .catch(error => { if (!cancelled) { const reason = error?.code || error?.message || 'unknown error'; setAdminError('Firebase access error: ' + reason + '. Publish the latest firestore.rules in Firebase Console, then sign out and sign in again.'); } console.warn('Admin dashboard read failed:', error) })
       .finally(() => { if (!cancelled) setAdminLoading(false) })
     return () => { cancelled = true }
   }, [active, signedInUser, adminReloadToken])
@@ -740,6 +740,7 @@ export default function App() {
       if (loginMode === 'signup') await updateProfile(credential.user, { displayName: login.email.trim().split('@')[0] })
       if (hiddenAdminLogin) {
         await reload(credential.user)
+        await credential.user.getIdToken(true)
         if (credential.user.email?.toLowerCase() !== ADMIN_EMAIL) {
           await signOut(auth)
           setNotice('Admin account not authorised. Use the owner Gmail account.')
