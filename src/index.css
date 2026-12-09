@@ -307,3 +307,8 @@
 .legal-copy h3:first-child{margin-top:0}
 .legal-copy p{margin:0;color:#b8b2c9;font-size:11px;line-height:1.8}
 @media(max-width:620px){.footer-legal{gap:8px}.legal-copy{padding:16px}.legal-copy p{font-size:10px}}
+
+.admin-ticket-reply-compose{display:grid;gap:7px;color:#bdb6d2;font-size:9px}
+.admin-ticket-reply-compose textarea{width:100%;min-height:76px;resize:vertical;padding:11px 12px;border:1px solid var(--line);border-radius:8px;background:#11101d;color:#f5f4ff;font:inherit;line-height:1.6}
+.admin-ticket-reply-compose textarea:focus{outline:1px solid var(--cyan);border-color:var(--cyan)}
+.admin-row-actions button:disabled{opacity:.45;cursor:not-allowed}
