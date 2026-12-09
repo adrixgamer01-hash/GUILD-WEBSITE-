@@ -314,7 +314,7 @@ export default function App() {
     const q = adminOrderSearch.trim().toLowerCase()
     const matchesSearch = !q || [item.id, item.item, item.userId, item.requestedGuildName, item.status].some(value => String(value || '').toLowerCase().includes(q))
     const status = String(item.status || 'Request received').toLowerCase()
-    const matchesFilter = adminOrderFilter === 'all' || (adminOrderFilter === 'pending' && ['request received', 'payment pending'].includes(status)) || (adminOrderFilter === 'verified' && ['payment verified', 'admin approved'].includes(status)) || (adminOrderFilter === 'transfer' && status === 'transfer in progress') || (adminOrderFilter === 'completed' && status === 'completed') || (adminOrderFilter === 'closed' && ['cancelled', 'rejected'].includes(status))
+    const matchesFilter = adminOrderFilter === 'all' || (adminOrderFilter === 'pending' && ['request received', 'payment pending'].includes(status)) || (adminOrderFilter === 'verified' && ['payment verified', 'admin approved'].includes(status)) || (adminOrderFilter === 'transfer' && ['transfer in progress', 'awaiting buyer confirmation'].includes(status)) || (adminOrderFilter === 'completed' && status === 'completed') || (adminOrderFilter === 'closed' && ['cancelled', 'rejected'].includes(status))
     return matchesSearch && matchesFilter
   }), [adminData.orders, adminOrderSearch, adminOrderFilter])
   const filteredAdminTickets = useMemo(() => adminData.tickets.filter(item => {
