@@ -381,4 +381,4 @@
 .wallet-method-icon.fampay{background:#f8d94e;color:#17233c;font-size:15px;font-weight:1000}
 .wallet-method-icon.generic{background:#9d79ff20;color:#d6c5ff}
 .wallet-method-option{gap:9px;padding:11px}
-@media(max-width:620px){.wallet-method-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.wallet-method-option{padding:10px;gap:8px}.wallet-method-icon{width:34px;height:34px;flex-basis:34px}.wallet-method-icon img{width:23px;height:23px}.wallet-method-option small{font-size:7px}}
+@media(max-width:620px){.wallet-method-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.wallet-method-option{display:grid;grid-template-columns:1fr auto;justify-items:center;text-align:center;gap:7px;padding:10px 5px}.wallet-method-option>span:nth-child(2){justify-items:center}.wallet-method-option>svg{display:none}.wallet-method-icon{width:34px;height:34px;flex-basis:34px}.wallet-method-icon img{width:23px;height:23px}.wallet-method-option small{font-size:7px}}
