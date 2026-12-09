@@ -200,3 +200,23 @@
 .profile-signout{width:100%;margin-top:12px;padding:10px;border:1px solid #ff7d8a44;border-radius:7px;background:#ff667510;color:#ffabb3;font-size:10px;font-weight:800}
 .profile-footnote{display:block;margin-top:11px;color:#858198;font-size:8px;line-height:1.5}
 @media(max-width:620px){.profile-trigger{padding:9px 10px;gap:6px;font-size:10px}.profile-dropdown{right:-43px;top:calc(100% + 12px)}}
+
+
+/* My Orders session history */
+.order-history{max-width:850px;margin:26px 0 18px;border:1px solid var(--line);border-radius:13px;overflow:hidden;background:linear-gradient(145deg,#ffffff09,#ffffff03)}
+.order-history-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:17px 20px;border-bottom:1px solid var(--line)}
+.order-history-heading>div{display:grid;gap:4px}
+.order-history-heading strong,.order-progress-heading strong{font-size:10px;letter-spacing:1.5px;color:#d8cbff}
+.order-history-heading small,.order-progress-heading small{font-size:9px;color:var(--muted)}
+.order-history-list{display:grid}
+.order-history-item{width:100%;display:flex;align-items:center;gap:12px;text-align:left;padding:14px 18px;border:0;border-bottom:1px solid #ffffff12;background:transparent;color:#eee;cursor:pointer;transition:background .2s}
+.order-history-item:last-child{border-bottom:0}
+.order-history-item:hover,.order-history-item.active{background:#9b72ff14}
+.order-history-icon{width:35px;height:35px;flex:0 0 35px;display:grid;place-items:center;border:1px solid #a17aff45;border-radius:9px;color:#c7adff;background:#9b72ff12}
+.order-history-copy{display:grid;gap:4px;min-width:0;flex:1}
+.order-history-copy strong{font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.order-history-copy small{font-size:8px;color:var(--muted)}
+.order-history-price{font-size:11px;font-weight:800;white-space:nowrap}
+.order-history-item>svg{color:#a99cce;flex:0 0 auto}
+.order-progress-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:20px}
+@media(max-width:640px){.order-history-heading{padding:14px}.order-history-item{padding:12px;gap:9px}.order-history-price{font-size:10px}.order-progress-heading{align-items:flex-start;flex-direction:column;gap:5px}.order-meta{grid-template-columns:1fr 1fr}.timeline{grid-template-columns:repeat(2,minmax(0,1fr));gap:17px 10px}.order-panel{padding:18px}}
