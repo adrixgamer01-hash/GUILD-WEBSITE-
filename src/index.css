@@ -89,3 +89,30 @@
 .home-community-top .youtube-visit{grid-column:2;grid-row:2;justify-self:start;margin-top:1px}
 .home-community-top .community-copy small{max-width:none}
 }
+
+/* Extra-compact guild cards for phone screens */
+@media(max-width:620px){
+  .guild-grid{grid-template-columns:minmax(0,1fr);gap:10px}
+  .guild-card{max-width:350px;width:100%;border-radius:10px}
+  .card-art{height:108px}
+  .card-orbit{width:82px;height:82px}
+  .card-crest{gap:4px}
+  .card-crest strong{font-size:20px;letter-spacing:2px}
+  .card-crest svg{width:24px;height:24px}
+  .card-level,.card-type{top:8px;font-size:7px;padding:4px 6px}
+  .card-body{padding:10px 12px}
+  .card-title{gap:5px}
+  .card-title h3{font-size:18px}
+  .card-title svg{width:13px;height:13px}
+  .card-stats{gap:22px;margin:8px 0;padding-bottom:8px}
+  .card-stats small{font-size:7px}
+  .card-stats b{font-size:11px;margin-top:4px}
+  .card-footer strong{font-size:14px}
+  .card-footer span{font-size:9px}
+}
+@media(max-width:360px){
+  .guild-card{max-width:320px}
+  .card-art{height:98px}
+  .card-body{padding:9px 10px}
+  .card-stats{gap:16px}
+}
