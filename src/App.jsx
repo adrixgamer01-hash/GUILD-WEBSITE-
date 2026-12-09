@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { auth, db, firebaseConfigured } from './firebase'
-import { addDoc, collection, deleteDoc, doc, getDoc, getDocs, query, serverTimestamp, setDoc, updateDoc, where } from 'firebase/firestore'
+import { addDoc, collection, deleteDoc, doc, getDoc, getDocs, query, serverTimestamp, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore'
 import { createUserWithEmailAndPassword, getIdTokenResult, onAuthStateChanged, sendPasswordResetEmail, signInWithEmailAndPassword, signOut, updateProfile } from 'firebase/auth'
 import gsap from 'gsap'
 import {
@@ -409,21 +409,26 @@ export default function App() {
     setStockSaving(true)
     try {
       const existing = adminData.stock.find(row => row.guildId === guild.id)
+      const stockRef = existing ? doc(db, 'guild_stock', existing.id) : doc(collection(db, 'guild_stock'))
       const payload = { guildId: guild.id, guildName: guild.name, status: stockForm.status, note: stockForm.note.trim().slice(0, 300), updatedAt: serverTimestamp() }
-      await updateDoc(doc(db, 'guilds', guild.id), { stockStatus: stockForm.status, updatedAt: serverTimestamp() })
-      if (existing) await updateDoc(doc(db, 'guild_stock', existing.id), payload)
-      else {
-        const created = await addDoc(collection(db, 'guild_stock'), { ...payload, createdAt: serverTimestamp() })
-        setAdminData(previous => ({ ...previous, stock: [{ id: created.id, ...payload }, ...previous.stock] }))
-      }
-      if (existing) setAdminData(previous => ({ ...previous, stock: previous.stock.map(row => row.id === existing.id ? { ...row, ...payload } : row) }))
-      setAdminData(previous => ({ ...previous, guilds: previous.guilds.map(row => row.id === guild.id ? { ...row, stockStatus: stockForm.status } : row) }))
+      const batch = writeBatch(db)
+      batch.update(doc(db, 'guilds', guild.id), { stockStatus: stockForm.status, updatedAt: serverTimestamp() })
+      if (existing) batch.update(stockRef, payload)
+      else batch.set(stockRef, { ...payload, createdAt: serverTimestamp() })
+      await batch.commit()
+      setAdminData(previous => ({
+        ...previous,
+        stock: existing
+          ? previous.stock.map(row => row.id === existing.id ? { ...row, ...payload } : row)
+          : [{ id: stockRef.id, ...payload }, ...previous.stock],
+        guilds: previous.guilds.map(row => row.id === guild.id ? { ...row, stockStatus: stockForm.status } : row)
+      }))
       await refreshPublishedGuilds()
       setStockForm({ guildId: '', status: 'available', note: '' })
       setNotice('Guild stock status saved.')
     } catch (error) {
       console.warn('Stock update failed:', error)
-      setNotice('Could not save stock. Check Firestore admin permissions.')
+      setNotice('Could not save stock. No partial stock change was applied; check Firestore admin permissions.')
     } finally { setStockSaving(false) }
   }
 
