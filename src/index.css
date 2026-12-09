@@ -220,3 +220,30 @@
 .order-history-item>svg{color:#a99cce;flex:0 0 auto}
 .order-progress-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:20px}
 @media(max-width:640px){.order-history-heading{padding:14px}.order-history-item{padding:12px;gap:9px}.order-history-price{font-size:10px}.order-progress-heading{align-items:flex-start;flex-direction:column;gap:5px}.order-meta{grid-template-columns:1fr 1fr}.timeline{grid-template-columns:repeat(2,minmax(0,1fr));gap:17px 10px}.order-panel{padding:18px}}
+
+
+/* Support ticket workspace */
+.ticket-workspace{max-width:850px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:20px;align-items:start}
+.ticket-form,.ticket-list{padding:19px;border:1px solid var(--line);border-radius:11px;background:linear-gradient(145deg,#ffffff09,#ffffff03);display:grid;gap:14px}
+.ticket-form-heading,.ticket-list-heading{display:grid;gap:5px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.ticket-form-heading strong,.ticket-list-heading strong{font-size:10px;letter-spacing:1.5px;color:#d8cbff}
+.ticket-form-heading small,.ticket-list-heading small{font-size:9px;color:var(--muted)}
+.ticket-form label{display:grid;gap:7px;font-size:10px;color:#b5b1c8}
+.ticket-form input,.ticket-form textarea{width:100%;padding:12px 13px;border-radius:7px;border:1px solid var(--line);background:#ffffff08;color:white;outline:0;resize:vertical;font:inherit;font-size:11px}
+.ticket-form input:focus,.ticket-form textarea:focus{border-color:#9d79ff}
+.ticket-form .primary-btn{justify-self:start}
+.ticket-form .primary-btn:disabled{opacity:.6;cursor:wait}
+.ticket-list{min-height:230px}
+.ticket-list-heading{display:flex;align-items:center;justify-content:space-between}
+.ticket-card{padding:13px;border:1px solid #a17aff30;border-radius:8px;background:#9b72ff09;display:grid;gap:9px}
+.ticket-card-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.ticket-card-top strong{font-size:11px;color:#f0eaff}
+.ticket-cloud,.ticket-local{font-size:7px;font-weight:900;letter-spacing:1px;padding:5px 7px;border-radius:20px;white-space:nowrap}
+.ticket-cloud{color:#80e4d1;background:#42d6c21a;border:1px solid #42d6c244}
+.ticket-local{color:#e7c47c;background:#e7bd5517;border:1px solid #e7bd5540}
+.ticket-card p{font-size:10px;line-height:1.7;color:#aaa5bf;white-space:pre-wrap;overflow-wrap:anywhere;margin:0}
+.ticket-card-meta{display:flex;justify-content:space-between;gap:8px;padding-top:8px;border-top:1px solid #ffffff12;font-size:8px;color:var(--muted)}
+.ticket-empty{min-height:140px;display:grid;place-content:center;justify-items:center;gap:9px;color:var(--muted);font-size:10px}
+.ticket-empty svg{color:#b69aff}
+.ticket-disclaimer{grid-column:1/-1;font-size:9px;line-height:1.6;color:var(--muted);margin:0}
+@media(max-width:700px){.ticket-workspace{grid-template-columns:1fr}.ticket-form,.ticket-list{padding:15px}.ticket-disclaimer{grid-column:auto}.support-tabs{flex-wrap:wrap}.support-tabs button{padding:9px 11px}}
