@@ -277,3 +277,22 @@
 .public-announcement strong{font-size:14px;color:#f1eaff}
 .public-announcement p{margin:0;color:#bcb6d0;font-size:10px;line-height:1.65;white-space:pre-wrap}
 @media(max-width:620px){.announcement-form{grid-template-columns:1fr}.public-announcement{margin:0 0 10px;padding:13px}}
+
+
+/* Admin operations: order workflow, ticket replies and inventory */
+.admin-workflow-panel{margin:16px 0}
+.admin-workflow-card{display:grid;gap:11px;padding:15px 0;border-bottom:1px solid var(--line)}
+.admin-workflow-card:last-of-type{border-bottom:0}
+.admin-workflow-top{display:flex;align-items:flex-start;justify-content:space-between;gap:14px}
+.admin-workflow-top>div{min-width:0;display:grid;gap:5px}
+.admin-workflow-top strong{font-size:11px;overflow-wrap:anywhere}
+.admin-workflow-top small{font-size:8px;color:var(--muted);overflow-wrap:anywhere}
+.admin-workflow-controls{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.admin-workflow-controls label{display:grid;gap:6px;min-width:min(100%,240px);font-size:9px;color:#b5b1c8}
+.admin-workflow-controls select{padding:9px 11px;border:1px solid var(--line);border-radius:7px;background:#171528;color:#fff;font:inherit}
+.admin-ticket-reply{padding:11px 13px;border:1px solid #55d8c544;border-radius:8px;background:#45d8c20b}
+.admin-ticket-reply strong{font-size:8px;letter-spacing:1.2px;color:#81e4d2}
+.admin-ticket-reply p{margin:6px 0 0;color:#d8d3e8;font-size:10px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}
+.admin-workflow-card>p{margin:0;color:#b9b3cb;font-size:10px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}
+.admin-workflow-card .admin-row-actions{flex-wrap:wrap}
+@media(max-width:620px){.admin-workflow-top{flex-direction:column}.admin-workflow-controls{align-items:flex-start;flex-direction:column}.admin-workflow-card{padding:13px 0}.admin-workflow-card .admin-row-actions .outline-btn{flex:1}}
