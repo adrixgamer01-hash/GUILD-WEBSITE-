@@ -141,3 +141,25 @@
 .card-stats small{font-size:5px}.card-stats b{font-size:8px}
 .card-footer strong{font-size:11px}
 }
+
+
+/* Guild card template: every three listings form one row; new cards wrap automatically */
+.guild-grid{
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  align-items:stretch;
+  gap:18px;
+}
+.guild-grid > .guild-card{
+  width:100%;
+  max-width:none;
+  min-width:0;
+  margin:0;
+}
+@media(max-width:900px){
+  .guild-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+}
+@media(max-width:620px){
+  .guild-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+  .guild-grid > .guild-card{width:100%;max-width:none;margin:0}
+}
