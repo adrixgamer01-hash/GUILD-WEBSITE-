@@ -34,10 +34,29 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-    // Orders, payment records and transfer milestones are server-write only.
+    // Customers may create an unpaid transfer request for themselves.
+    // Only admins may move operational status; customers may only confirm receipt
+    // after the order reaches the buyer-confirmation stage.
     match /orders/{orderId} {
       allow read: if isAdmin() || (signedIn() && resource.data.userId == request.auth.uid);
-      allow write: if false;
+      allow create: if signedIn()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.keys().hasOnly(['userId', 'item', 'amount', 'status', 'date', 'step', 'buyerConfirmed', 'createdAt'])
+        && request.resource.data.item is string
+        && request.resource.data.item.size() > 0
+        && request.resource.data.item.size() <= 120
+        && request.resource.data.amount is number
+        && request.resource.data.amount >= 0
+        && request.resource.data.status == 'Request received'
+        && request.resource.data.step == 0
+        && request.resource.data.buyerConfirmed == false;
+      allow update: if isAdmin()
+        || (signedIn()
+          && resource.data.userId == request.auth.uid
+          && resource.data.status == 'Awaiting buyer confirmation'
+          && request.resource.data.buyerConfirmed == true
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['buyerConfirmed', 'buyerConfirmedAt']));
+      allow delete: if isAdmin();
     }
     match /payments/{paymentId} {
       allow read: if isAdmin() || (signedIn() && resource.data.userId == request.auth.uid);
