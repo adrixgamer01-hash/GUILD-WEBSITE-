@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { auth, db, firebaseConfigured } from './firebase'
-import { addDoc, collection, doc, getDoc, getDocs, query, serverTimestamp, setDoc, updateDoc, where } from 'firebase/firestore'
+import { addDoc, collection, deleteDoc, doc, getDoc, getDocs, query, serverTimestamp, setDoc, updateDoc, where } from 'firebase/firestore'
 import { createUserWithEmailAndPassword, getIdTokenResult, onAuthStateChanged, sendPasswordResetEmail, signInWithEmailAndPassword, signOut, updateProfile } from 'firebase/auth'
 import { Canvas } from '@react-three/fiber'
 import { Float, Stars } from '@react-three/drei'
@@ -12,7 +12,7 @@ import {
   Wallet, X, Zap, Youtube
 } from 'lucide-react'
 
-const guilds = [
+const seedGuilds = [
   { id: 'g-101', name: 'NIGHT RAIDERS', tag: 'NTR', level: 7, members: '48/55', glory: '2.8M', price: 4999, type: 'Elite', color: '#9d6bff', desc: 'A high-level competitive guild with an established identity and room for its next chapter.', perks: ['Level 7 guild', '2.8M listed glory', '48 of 55 member slots shown', 'Guided ownership-transfer assistance'] },
   { id: 'g-102', name: 'ROYAL REBELS', tag: 'RBL', level: 6, members: '42/55', glory: '1.9M', price: 3499, type: 'Popular', color: '#e6b85c', desc: 'A recognisable guild identity for players building an active community.', perks: ['Level 6 guild', '1.9M listed glory', 'Established member base', 'Guided ownership-transfer assistance'] },
   { id: 'g-103', name: 'VOID ESPORTS', tag: 'VOID', level: 5, members: '36/55', glory: '1.2M', price: 2499, type: 'Rising', color: '#54d8df', desc: 'A growing guild with a competitive-ready identity and room to develop.', perks: ['Level 5 guild', '1.2M listed glory', 'Growth potential', 'Guided ownership-transfer assistance'] },
@@ -20,7 +20,7 @@ const guilds = [
   { id: 'g-105', name: 'FROST BORN', tag: 'FROST', level: 4, members: '29/55', glory: '850K', price: 1799, type: 'Value', color: '#69b9ff', desc: 'A value listing for players who want to grow a guild from a solid base.', perks: ['Level 4 guild', '850K listed glory', 'Room for new members', 'Guided ownership-transfer assistance'] },
   { id: 'g-106', name: 'ONYX ELITE', tag: 'ONYX', level: 7, members: '45/55', glory: '2.6M', price: 4599, type: 'Elite', color: '#c1a3ff', desc: 'A premium visual identity with a high-level guild listing.', perks: ['Level 7 guild', '2.6M listed glory', 'Premium guild identity', 'Guided ownership-transfer assistance'] },
 ]
-const packages = [{ name: 'STARTER', value: '10,000', price: 99 }, { name: 'BOOST', value: '50,000', price: 399, hot: true }, { name: 'ELITE', value: '1,00,000', price: 699 }]
+const seedPackages = [{ name: 'STARTER', value: '10,000', price: 99 }, { name: 'BOOST', value: '50,000', price: 399, hot: true }, { name: 'ELITE', value: '1,00,000', price: 699 }]
 const freeFireServers = [
   'India', 'Bangladesh', 'Singapore', 'Middle East', 'Europe', 'Brazil',
   'North America', 'Indonesia', 'Thailand', 'Vietnam', 'Pakistan', 'Taiwan',
@@ -67,6 +67,16 @@ export default function App() {
   const [ticketSaving, setTicketSaving] = useState(false)
   const [ticketStorageMode, setTicketStorageMode] = useState('device')
   const [isAdmin, setIsAdmin] = useState(false)
+  const [guilds, setGuilds] = useState(seedGuilds)
+  const [guildForm, setGuildForm] = useState({ name: '', tag: '', level: '1', members: '0/55', glory: '0', price: '', type: 'Popular', color: '#9d6bff', desc: '' })
+  const [editingGuildId, setEditingGuildId] = useState(null)
+  const [storePackages, setStorePackages] = useState(seedPackages)
+  const [packageForm, setPackageForm] = useState({ name: '', value: '', price: '', hot: false })
+  const [editingPackageId, setEditingPackageId] = useState(null)
+  const [adminUsers, setAdminUsers] = useState([])
+  const [adminTickets, setAdminTickets] = useState([])
+  const [adminOrders, setAdminOrders] = useState([])
+  const [adminDataLoading, setAdminDataLoading] = useState(false)
   const [customGuildForm, setCustomGuildForm] = useState({ guildName: '', level: '1', server: 'India', contact: '' })
   const [customOrders, setCustomOrders] = useState([])
   const [customOrderSaving, setCustomOrderSaving] = useState(false)
@@ -113,6 +123,32 @@ export default function App() {
       }
     })
   }, [])
+
+  useEffect(() => {
+    if (!isAdmin || !db) return
+    let cancelled = false
+    setAdminDataLoading(true)
+    Promise.all([
+      getDocs(collection(db, 'guilds')),
+      getDocs(collection(db, 'store_packages')),
+      getDocs(collection(db, 'users')),
+      getDocs(collection(db, 'support_tickets')),
+      getDocs(collection(db, 'orders'))
+    ]).then(([guildSnap, packageSnap, userSnap, ticketSnap, orderSnap]) => {
+      if (cancelled) return
+      const cloudGuilds = guildSnap.docs.map(item => ({ id: item.id, ...item.data(), source: 'cloud' }))
+      const cloudPackages = packageSnap.docs.map(item => ({ id: item.id, ...item.data(), source: 'cloud' }))
+      setGuilds(cloudGuilds.length ? cloudGuilds : seedGuilds)
+      setStorePackages(cloudPackages.length ? cloudPackages : seedPackages)
+      setAdminUsers(userSnap.docs.map(item => ({ id: item.id, ...item.data() })))
+      setAdminTickets(ticketSnap.docs.map(item => ({ id: item.id, ...item.data() })).sort((a,b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0)))
+      setAdminOrders(orderSnap.docs.map(item => ({ id: item.id, ...item.data() })))
+    }).catch(error => {
+      console.warn('Admin data could not load:', error)
+      if (!cancelled) setNotice('Admin data load nahi hua. Firestore rules publish karein aur admin claim check karein.')
+    }).finally(() => { if (!cancelled) setAdminDataLoading(false) })
+    return () => { cancelled = true }
+  }, [isAdmin, active])
 
   useEffect(() => {
     if (!signedInUser || !db) {
@@ -261,6 +297,147 @@ export default function App() {
     }
   }
 
+  async function saveGuild(event) {
+    event.preventDefault()
+    if (!isAdmin || !db) return
+    const name = guildForm.name.trim()
+    const tag = guildForm.tag.trim().toUpperCase()
+    const price = Number(guildForm.price)
+    const level = Number(guildForm.level)
+    if (name.length < 3 || !tag || !Number.isFinite(price) || price < 0 || level < 1 || level > 7) {
+      setNotice('Guild name, tag, valid price aur level 1–7 enter karein.')
+      return
+    }
+    const payload = {
+      name, tag, level, members: guildForm.members.trim(), glory: guildForm.glory.trim(),
+      price, type: guildForm.type, color: guildForm.color, desc: guildForm.desc.trim(),
+      perks: [`Level ${level} guild`, guildForm.glory.trim() ? `${guildForm.glory.trim()} listed glory` : 'Guild listing', 'Admin-managed listing'],
+      status: 'published', updatedAt: serverTimestamp()
+    }
+    try {
+      if (editingGuildId) {
+        await updateDoc(doc(db, 'guilds', editingGuildId), payload)
+        setNotice('Guild listing updated and saved.')
+      } else {
+        const created = await addDoc(collection(db, 'guilds'), { ...payload, createdAt: serverTimestamp() })
+        payload.id = created.id
+        setNotice('New guild listing added.')
+      }
+      const snapshot = await getDocs(collection(db, 'guilds'))
+      setGuilds(snapshot.docs.map(item => ({ id: item.id, ...item.data(), source: 'cloud' })))
+      setGuildForm({ name: '', tag: '', level: '1', members: '0/55', glory: '0', price: '', type: 'Popular', color: '#9d6bff', desc: '' })
+      setEditingGuildId(null)
+    } catch (error) {
+      console.warn('Guild save failed:', error)
+      setNotice('Guild save nahi hua. Admin Firestore rules check karein.')
+    }
+  }
+
+  function editGuild(item) {
+    setEditingGuildId(item.id)
+    setGuildForm({ name: item.name || '', tag: item.tag || '', level: String(item.level || 1), members: item.members || '0/55', glory: item.glory || '0', price: String(item.price ?? ''), type: item.type || 'Popular', color: item.color || '#9d6bff', desc: item.desc || '' })
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  async function removeGuild(item) {
+    if (!isAdmin || !db || !item.id || item.source !== 'cloud') {
+      setNotice('Pehle sample listings ko Firestore mein import karein; phir edit/delete possible hoga.')
+      return
+    }
+    if (!window.confirm(`Delete ${item.name} listing?`)) return
+    try {
+      await deleteDoc(doc(db, 'guilds', item.id))
+      setGuilds(previous => previous.filter(g => g.id !== item.id))
+      setNotice('Guild listing deleted.')
+    } catch (error) {
+      console.warn('Guild delete failed:', error)
+      setNotice('Guild delete nahi hua. Firestore admin rules check karein.')
+    }
+  }
+
+  async function importSampleGuilds() {
+    if (!isAdmin || !db) return
+    try {
+      const existing = await getDocs(collection(db, 'guilds'))
+      if (!existing.empty) {
+        setNotice('Firestore catalogue already has listings. Import skipped to avoid duplicates.')
+        return
+      }
+      for (const item of seedGuilds) {
+        const { id, ...data } = item
+        await addDoc(collection(db, 'guilds'), { ...data, status: 'published', createdAt: serverTimestamp() })
+      }
+      const snapshot = await getDocs(collection(db, 'guilds'))
+      setGuilds(snapshot.docs.map(item => ({ id: item.id, ...item.data(), source: 'cloud' })))
+      setNotice('Sample guild catalogue imported. Ab sab listings edit/delete kar sakte hain.')
+    } catch (error) {
+      console.warn('Guild import failed:', error)
+      setNotice('Import failed. Firestore rules check karein.')
+    }
+  }
+
+  async function saveStorePackage(event) {
+    event.preventDefault()
+    if (!isAdmin || !db) return
+    const payload = { name: packageForm.name.trim().toUpperCase(), value: packageForm.value.trim(), price: Number(packageForm.price), hot: !!packageForm.hot, status: 'published', updatedAt: serverTimestamp() }
+    if (!payload.name || !payload.value || !Number.isFinite(payload.price) || payload.price < 0) {
+      setNotice('Package name, glory value aur valid price enter karein.')
+      return
+    }
+    try {
+      if (editingPackageId) await updateDoc(doc(db, 'store_packages', editingPackageId), payload)
+      else await addDoc(collection(db, 'store_packages'), { ...payload, createdAt: serverTimestamp() })
+      const snapshot = await getDocs(collection(db, 'store_packages'))
+      setStorePackages(snapshot.docs.map(item => ({ id: item.id, ...item.data(), source: 'cloud' })))
+      setPackageForm({ name: '', value: '', price: '', hot: false })
+      setEditingPackageId(null)
+      setNotice('Store package saved.')
+    } catch (error) {
+      console.warn('Package save failed:', error)
+      setNotice('Package save nahi hua. Firestore rules check karein.')
+    }
+  }
+
+  async function removeStorePackage(item) {
+    if (!isAdmin || !db || item.source !== 'cloud') {
+      setNotice('Sample packages ko pehle Firestore mein add karein.')
+      return
+    }
+    if (!window.confirm(`Delete ${item.name} package?`)) return
+    try {
+      await deleteDoc(doc(db, 'store_packages', item.id))
+      setStorePackages(previous => previous.filter(p => p.id !== item.id))
+      setNotice('Package deleted.')
+    } catch (error) {
+      console.warn('Package delete failed:', error)
+      setNotice('Package delete nahi hua. Firestore rules check karein.')
+    }
+  }
+
+  async function updateAdminTicket(ticketId, status) {
+    if (!isAdmin || !db) return
+    try {
+      await updateDoc(doc(db, 'support_tickets', ticketId), { status, updatedAt: serverTimestamp() })
+      setAdminTickets(previous => previous.map(ticket => ticket.id === ticketId ? { ...ticket, status } : ticket))
+      setNotice('Support ticket updated.')
+    } catch (error) {
+      console.warn('Ticket update failed:', error)
+      setNotice('Ticket update nahi hua. Firestore rules check karein.')
+    }
+  }
+
+  async function deleteAdminTicket(ticketId) {
+    if (!isAdmin || !db || !window.confirm('Delete this support ticket?')) return
+    try {
+      await deleteDoc(doc(db, 'support_tickets', ticketId))
+      setAdminTickets(previous => previous.filter(ticket => ticket.id !== ticketId))
+      setNotice('Support ticket deleted.')
+    } catch (error) {
+      console.warn('Ticket delete failed:', error)
+      setNotice('Ticket delete nahi hua.')
+    }
+  }
+
   async function updateCustomOrderStatus(orderId, status) {
     if (!isAdmin || !db) return
     try {
@@ -323,8 +500,8 @@ export default function App() {
       audioContext?.close()
     }
   }, [])
-  const filtered = useMemo(() => guilds.filter(g => (g.name + g.tag + g.type).toLowerCase().includes(search.toLowerCase())), [search])
-  const nav = ['Home', 'Guilds', 'Custom Guild Order', 'Glory Store', 'My Orders', ...(isAdmin ? ['Admin Dashboard', 'Custom Orders'] : []), 'Support', 'About', 'Contact']
+  const filtered = useMemo(() => guilds.filter(g => (g.name + g.tag + g.type).toLowerCase().includes(search.toLowerCase())), [search, guilds])
+  const nav = ['Home', 'Guilds', 'Custom Guild Order', 'Glory Store', 'My Orders', ...(isAdmin ? ['Admin Dashboard', 'Manage Guilds', 'Store Packages', 'Custom Orders', 'Manage Support', 'Users', 'Orders'] : []), 'Support', 'About', 'Contact']
 
   function go(item) { setActive(item); setSelected(null); setMobileMenu(false); document.getElementById('content')?.scrollIntoView({ behavior: 'smooth' }) }
   function startOrder(item) {
@@ -378,10 +555,15 @@ export default function App() {
         {selected ? <div className="detail-view"><button className="back-link" onClick={() => setSelected(null)}>← Back to guilds</button><div className="detail-grid"><div className="detail-art" style={{'--guild-color': selected.color}}><div className="detail-rings"/><div className="guild-emblem"><Crown size={58}/><strong>{selected.tag}</strong></div><span className="art-caption">GUILDVERSE LISTING PREVIEW</span></div><div className="detail-info"><div className="eyebrow"><BadgeCheck size={14}/> {selected.type.toUpperCase()} LISTING</div><h2>{selected.name}</h2><p>{selected.desc}</p><div className="stats-grid"><div><small>GUILD LEVEL</small><strong>{selected.level}</strong></div><div><small>MEMBERS</small><strong>{selected.members}</strong></div><div><small>TOTAL GLORY</small><strong>{selected.glory}</strong></div></div><h4>Listing highlights</h4><ul className="perks">{selected.perks.map(p => <li key={p}><ShieldCheck size={15}/>{p}</li>)}</ul><div className="detail-buy"><strong>{money(selected.price)}</strong><button className="primary-btn" onClick={() => startOrder(selected)}>Request transfer <ArrowUpRight size={17}/></button></div><small className="disclaimer">Sample listing and price for design preview. Verify ownership, availability and transfer eligibility before payment.</small></div></div></div> :
         active === 'Home' ? <><div className="section-heading"><div><div className="eyebrow">JUST ADDED TO THE COLLECTION</div><h2>LATEST <span className="gradient-text">GUILDS</span></h2></div><span className="status-pill">LATEST 3</span></div><GuildGrid items={[...guilds].slice(-3).reverse()} onSelect={setSelected}/><div className="explore-all-panel"><div><div className="eyebrow">FIND YOUR NEXT GUILD</div><h3>EXPLORE ALL <span className="gradient-text">GUILDS</span></h3><p>Browse the full collection, compare listings and discover more guilds.</p></div><button className="primary-btn" onClick={() => go('Guilds')}>Explore guilds <ArrowRight size={17}/></button></div><div className="feature-strip"><div className="feature-icon"><ShieldCheck/></div><div><strong>A clearer transfer journey.</strong><span>Order tracking, seller review and buyer confirmation are designed into the workflow.</span></div><button onClick={() => go('About')}>How it works <ArrowUpRight size={16}/></button></div><div className="mini-stats"><div><strong>01</strong><span>Browse listings</span></div><div><strong>02</strong><span>Request transfer</span></div><div><strong>03</strong><span>Track each step</span></div><div><strong>04</strong><span>Confirm completion</span></div></div></> :
         active === 'Guilds' ? <><div className="eyebrow">THE COLLECTION</div><div className="section-heading"><h2>EXPLORE <span className="gradient-text">GUILDS</span></h2><label className="search-box"><Search size={17}/><input placeholder="Search guilds..." value={search} onChange={e => setSearch(e.target.value)}/></label></div><GuildGrid items={filtered} onSelect={setSelected}/><p className="disclaimer">All listings shown are illustrative demo data, not verified offers.</p></> :
-        active === 'Glory Store' ? <><div className="eyebrow">POWER UP YOUR PRESENCE</div><h2>GLORY <span className="gradient-text">STORE</span></h2><p className="section-intro">Browse example packages. Actual Glory fulfilment requires an approved supplier and a verified delivery process.</p><div className="package-grid">{packages.map(x => <div className={x.hot ? 'package-card highlighted' : 'package-card'} key={x.name}>{x.hot && <span className="popular-tag">MOST POPULAR</span>}<Gem size={26}/><small>{x.name} PACKAGE</small><strong>{x.value}</strong><span className="glory-label">GLORY POINTS</span><h3>{money(x.price)}</h3><button className="outline-btn" onClick={() => startOrder({name:x.name+' Glory package',price:x.price})}>Request package <ArrowUpRight size={15}/></button></div>)}</div><p className="disclaimer">Illustrative packages and prices only. Not affiliated with Garena or Free Fire.</p></> :
+        active === 'Glory Store' ? <><div className="eyebrow">POWER UP YOUR PRESENCE</div><h2>GLORY <span className="gradient-text">STORE</span></h2><p className="section-intro">Browse example packages. Actual Glory fulfilment requires an approved supplier and a verified delivery process.</p><div className="package-grid">{storePackages.map(x => <div className={x.hot ? 'package-card highlighted' : 'package-card'} key={x.name}>{x.hot && <span className="popular-tag">MOST POPULAR</span>}<Gem size={26}/><small>{x.name} PACKAGE</small><strong>{x.value}</strong><span className="glory-label">GLORY POINTS</span><h3>{money(x.price)}</h3><button className="outline-btn" onClick={() => startOrder({name:x.name+' Glory package',price:x.price})}>Request package <ArrowUpRight size={15}/></button></div>)}</div><p className="disclaimer">Illustrative packages and prices only. Not affiliated with Garena or Free Fire.</p></> :
         active === 'My Orders' ? <><div className="eyebrow">YOUR PURCHASE JOURNEY</div><h2>MY <span className="gradient-text">ORDERS</span></h2><p className="section-intro">Your requests, references and transfer milestones — all in one place.</p>{orderHistory.length > 0 && <div className="order-history"><div className="order-history-heading"><div><strong>RECENT REQUESTS</strong><small>{orderHistory.length} request{orderHistory.length===1?'':'s'} in this session</small></div><span className="status-pill">DEMO HISTORY</span></div><div className="order-history-list">{orderHistory.map(item => <button type="button" className={'order-history-item '+(order?.id===item.id?'active':'')} key={item.id} onClick={() => setOrder(item)}><span className="order-history-icon"><Package size={17}/></span><span className="order-history-copy"><strong>{item.item}</strong><small>{item.id} · {item.date}</small></span><span className="order-history-price">{money(item.amount)}</span><ChevronRight size={16}/></button>)}</div></div>}{order ? <div className="order-panel"><div className="order-top"><div><small>ORDER REFERENCE</small><h3>{order.id}</h3></div><StatusPill tone="amber">{order.status}</StatusPill></div><div className="order-meta"><div><small>ITEM</small><strong>{order.item}</strong></div><div><small>ORDER VALUE</small><strong>{money(order.amount)}</strong></div><div><small>CREATED</small><strong>{order.date}</strong></div></div><div className="order-progress-heading"><strong>TRANSFER PROGRESS</strong><small>Current stage: request received</small></div><TransferTimeline current={order.step}/><div className="order-note"><ShieldCheck size={18}/><span>This is a request preview only. An authorised seller/admin must verify availability, payment and transfer eligibility before any transfer begins.</span></div><button className="outline-btn" onClick={() => go('Support')}>Need help with this order <ArrowRight size={15}/></button></div> : <div className="empty-state"><Package size={28}/><strong>No orders yet</strong><span>Your guild and Glory requests will appear here.</span><button className="primary-btn" onClick={() => go('Guilds')}>Browse guilds <ArrowRight size={15}/></button></div>}<div className="notice-card"><Bell size={18}/><span><strong>Demo mode:</strong> requests are saved in this browser on this device, under the current signed-in account. They are not synced to the cloud or visible on other devices. Cloud order history, verified status updates and cross-device sync require published Firestore rules and a secure server-side order service.</span></div></> :
         active === 'Custom Guild Order' ? <><div className="eyebrow">MADE TO YOUR SPECIFICATION</div><h2>CUSTOM <span className="gradient-text">GUILD ORDER</span></h2><p className="section-intro">Apne pasand ke naam, level aur server par nayi guild order karein. Admin confirmation ke baad 3 din (72 hours) ke andar delivery target rahega.</p><div className="custom-order-layout"><form className="custom-order-form" onSubmit={submitCustomGuildOrder}><div className="ticket-form-heading"><strong>CREATE YOUR GUILD</strong><small>Order place karne ke liye pehle sign in karein.</small></div><label>Guild name<input required minLength="3" maxLength="24" value={customGuildForm.guildName} onChange={e => setCustomGuildForm({...customGuildForm,guildName:e.target.value})} placeholder="Enter your guild name"/></label><label>Guild level<select value={customGuildForm.level} onChange={e => setCustomGuildForm({...customGuildForm,level:e.target.value})}>{[1,2,3,4,5,6,7].map(level=><option key={level} value={level}>Level {level}</option>)}</select></label><label>Free Fire server<select value={customGuildForm.server} onChange={e => setCustomGuildForm({...customGuildForm,server:e.target.value})}>{freeFireServers.map(server=><option key={server} value={server}>{server}</option>)}</select></label><label>WhatsApp / contact number<input required type="tel" maxLength="18" value={customGuildForm.contact} onChange={e => setCustomGuildForm({...customGuildForm,contact:e.target.value})} placeholder="+91 9876543210"/></label><button className="primary-btn" disabled={customOrderSaving}>{customOrderSaving?'Submitting…':'Place custom order'} <ArrowUpRight size={16}/></button><small className="disclaimer">Payment details and final availability will be confirmed by the admin. Never share your game password or OTP.</small></form><aside className="custom-order-info"><div className="custom-info-icon"><Crown size={26}/></div><span className="eyebrow">YOUR GUILD. YOUR IDENTITY.</span><h3>Built in your chosen name.</h3><p>Choose any guild level from 1 to 7 and select your Free Fire server. Our team will review your request and confirm the order.</p><div className="custom-delivery"><Clock3 size={18}/><div><strong>3-DAY DELIVERY TARGET</strong><small>72 hours after order confirmation</small></div></div></aside></div><div className="custom-orders-list"><div className="order-history-heading"><div><strong>MY CUSTOM GUILD ORDERS</strong><small>{customOrders.length} order{customOrders.length===1?'':'s'}</small></div></div>{customOrders.length ? customOrders.map(item=><article className="custom-order-card" key={item.id}><div className="custom-order-card-top"><div><strong>{item.guildName}</strong><small>Level {item.level} · {item.server} · {item.id}</small></div><StatusPill tone={item.status==='delivered'?'green':item.status==='cancelled'?'amber':'purple'}>{item.status==='pending'?'Pending confirmation':item.status==='confirmed'?'Confirmed':item.status==='in_progress'?'In production':item.status==='delivered'?'Delivered':'Cancelled'}</StatusPill></div>{item.status==='confirmed' || item.status==='in_progress' ? <small className="custom-delivery-note">Delivery target: within 72 hours of confirmation.</small> : null}</article>) : <div className="ticket-empty"><Package size={22}/><span>Your custom guild requests will appear here.</span></div>}</div></> :
-        active === 'Admin Dashboard' && isAdmin ? <><div className="eyebrow">CONTROL CENTER</div><h2>ADMIN <span className="gradient-text">DASHBOARD</span></h2><p className="section-intro">Manage your marketplace activity and review the current site data.</p><div className="admin-dashboard-grid"><article className="admin-stat-card"><span><LayoutDashboard size={18}/> LISTED GUILDS</span><strong>{guilds.length}</strong><small>Current catalogue entries</small></article><article className="admin-stat-card"><span><ShoppingBag size={18}/> SESSION ORDERS</span><strong>{orderHistory.length}</strong><small>Orders saved in this browser session</small></article><article className="admin-stat-card"><span><Crown size={18}/> CUSTOM GUILD ORDERS</span><strong>{customOrders.length}</strong><small>Firestore requests loaded</small></article><article className="admin-stat-card"><span><Ticket size={18}/> SUPPORT TICKETS</span><strong>{supportTickets.length}</strong><small>Tickets visible to this account</small></article></div><div className="admin-dashboard-panel"><div className="admin-panel-heading"><div><strong>QUICK MANAGEMENT</strong><small>Open an admin workspace</small></div></div><div className="admin-quick-actions"><button className="primary-btn" onClick={()=>go('Custom Orders')}><Package size={16}/> Manage custom guild orders</button><button className="outline-btn" onClick={()=>go('Guilds')}><Crown size={16}/> View guild catalogue</button><button className="outline-btn" onClick={()=>go('Support')}><Headset size={16}/> Review support area</button></div></div><div className="admin-dashboard-panel"><div className="admin-panel-heading"><div><strong>GUILD CATALOGUE OVERVIEW</strong><small>These are the current catalogue entries displayed on the public website.</small></div></div><div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Guild</th><th>Level</th><th>Type</th><th>Price</th></tr></thead><tbody>{guilds.map(g=><tr key={g.id}><td>{g.name}</td><td>{g.level}</td><td>{g.type}</td><td>{money(g.price)}</td></tr>)}</tbody></table></div><p className="admin-note">Note: guild listings are currently hard-coded demo catalogue data. Add/edit/delete controls and persistent guild management need a Firestore-backed catalogue before they can safely be enabled.</p></div></> :
+        active === 'Admin Dashboard' && isAdmin ? <><div className="eyebrow">CONTROL CENTER</div><h2>ADMIN <span className="gradient-text">DASHBOARD</span></h2><p className="section-intro">All marketplace controls ek jagah se manage karein.</p><div className="admin-dashboard-grid"><article className="admin-stat-card"><span><LayoutDashboard size={18}/> GUILDS</span><strong>{guilds.length}</strong><small>Catalogue listings</small></article><article className="admin-stat-card"><span><ShoppingBag size={18}/> ORDERS</span><strong>{adminOrders.length}</strong><small>Cloud orders (view only)</small></article><article className="admin-stat-card"><span><Crown size={18}/> CUSTOM ORDERS</span><strong>{customOrders.length}</strong><small>Guild requests</small></article><article className="admin-stat-card"><span><Ticket size={18}/> SUPPORT</span><strong>{adminTickets.length}</strong><small>All customer tickets</small></article></div><div className="admin-dashboard-panel"><div className="admin-panel-heading"><div><strong>MANAGEMENT CENTER</strong><small>Choose what you want to manage</small></div></div><div className="admin-quick-actions"><button className="primary-btn" onClick={()=>go('Manage Guilds')}><Crown size={16}/> Add / Edit / Delete Guilds</button><button className="outline-btn" onClick={()=>go('Store Packages')}><Gem size={16}/> Manage Glory packages</button><button className="outline-btn" onClick={()=>go('Custom Orders')}><Package size={16}/> Manage custom orders</button><button className="outline-btn" onClick={()=>go('Manage Support')}><Headset size={16}/> Manage support tickets</button><button className="outline-btn" onClick={()=>go('Users')}><UserRound size={16}/> View users</button><button className="outline-btn" onClick={()=>go('Orders')}><ShoppingBag size={16}/> View orders</button></div></div>{adminDataLoading ? <p className="admin-note">Loading secure Firestore data…</p> : <p className="admin-note">Guilds, packages, users, tickets aur orders ka data Firebase se load hota hai. Orders/payment records read-only hain; secure payment status changes server-side hi hone chahiye.</p>}</> :
+        active === 'Manage Guilds' && isAdmin ? <><div className="eyebrow">CATALOGUE CONTROL</div><h2>MANAGE <span className="gradient-text">GUILDS</span></h2><p className="section-intro">New listing add karein, existing listing edit karein ya delete karein. Changes Firestore mein save honge.</p><div className="admin-dashboard-panel"><form className="admin-edit-form" onSubmit={saveGuild}><div className="admin-panel-heading"><div><strong>{editingGuildId ? 'EDIT GUILD LISTING' : 'ADD NEW GUILD'}</strong><small>Guild level 1–7 · public listing</small></div></div><div className="admin-form-grid"><label>Guild name<input required minLength="3" maxLength="40" value={guildForm.name} onChange={e=>setGuildForm({...guildForm,name:e.target.value})}/></label><label>Tag<input required maxLength="8" value={guildForm.tag} onChange={e=>setGuildForm({...guildForm,tag:e.target.value})}/></label><label>Level<select value={guildForm.level} onChange={e=>setGuildForm({...guildForm,level:e.target.value})}>{[1,2,3,4,5,6,7].map(level=><option key={level}>{level}</option>)}</select></label><label>Members<input value={guildForm.members} onChange={e=>setGuildForm({...guildForm,members:e.target.value})} placeholder="48/55"/></label><label>Glory<input value={guildForm.glory} onChange={e=>setGuildForm({...guildForm,glory:e.target.value})} placeholder="2.8M"/></label><label>Price (₹)<input required type="number" min="0" value={guildForm.price} onChange={e=>setGuildForm({...guildForm,price:e.target.value})}/></label><label>Category<input value={guildForm.type} onChange={e=>setGuildForm({...guildForm,type:e.target.value})}/></label><label>Accent colour<input type="color" value={guildForm.color} onChange={e=>setGuildForm({...guildForm,color:e.target.value})}/></label><label className="admin-form-wide">Description<textarea rows="3" value={guildForm.desc} onChange={e=>setGuildForm({...guildForm,desc:e.target.value})}/></label></div><div className="admin-quick-actions"><button className="primary-btn" type="submit">{editingGuildId ? 'Save changes' : 'Add guild'}</button>{editingGuildId && <button className="outline-btn" type="button" onClick={()=>{setEditingGuildId(null);setGuildForm({name:'',tag:'',level:'1',members:'0/55',glory:'0',price:'',type:'Popular',color:'#9d6bff',desc:''})}}>Cancel edit</button>}<button className="outline-btn" type="button" onClick={importSampleGuilds}>Import demo catalogue to Firestore</button></div></form></div><div className="admin-dashboard-panel"><div className="admin-panel-heading"><div><strong>ALL GUILD LISTINGS</strong><small>{guilds.length} listings · cloud records can be edited</small></div></div><div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Guild</th><th>Level</th><th>Price</th><th>Actions</th></tr></thead><tbody>{guilds.map(g=><tr key={g.id}><td>{g.name}<small className="admin-source-label">{g.source==='cloud'?'FIRESTORE':'SAMPLE — IMPORT FIRST'}</small></td><td>{g.level}</td><td>{money(g.price)}</td><td><div className="admin-row-actions"><button className="outline-btn" disabled={g.source!=='cloud'} onClick={()=>editGuild(g)}>Edit</button><button className="text-link" disabled={g.source!=='cloud'} onClick={()=>removeGuild(g)}>Delete</button></div></td></tr>)}</tbody></table></div></div></> :
+        active === 'Store Packages' && isAdmin ? <><div className="eyebrow">STORE CONTROL</div><h2>STORE <span className="gradient-text">PACKAGES</span></h2><p className="section-intro">Glory package name, points aur price manage karein.</p><div className="admin-dashboard-panel"><form className="admin-edit-form" onSubmit={saveStorePackage}><div className="admin-panel-heading"><div><strong>{editingPackageId?'EDIT PACKAGE':'ADD PACKAGE'}</strong></div></div><div className="admin-form-grid"><label>Package name<input required value={packageForm.name} onChange={e=>setPackageForm({...packageForm,name:e.target.value})}/></label><label>Glory points<input required value={packageForm.value} onChange={e=>setPackageForm({...packageForm,value:e.target.value})}/></label><label>Price (₹)<input required type="number" min="0" value={packageForm.price} onChange={e=>setPackageForm({...packageForm,price:e.target.value})}/></label><label className="admin-check-label"><input type="checkbox" checked={packageForm.hot} onChange={e=>setPackageForm({...packageForm,hot:e.target.checked})}/> Mark as popular</label></div><div className="admin-quick-actions"><button className="primary-btn" type="submit">{editingPackageId?'Save package':'Add package'}</button><button className="outline-btn" type="button" onClick={()=>{setEditingPackageId(null);setPackageForm({name:'',value:'',price:'',hot:false})}}>Clear</button></div></form></div><div className="admin-dashboard-panel"><div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Package</th><th>Glory</th><th>Price</th><th>Actions</th></tr></thead><tbody>{storePackages.map(p=><tr key={p.id||p.name}><td>{p.name}</td><td>{p.value}</td><td>{money(p.price)}</td><td><div className="admin-row-actions"><button className="outline-btn" disabled={p.source!=='cloud'} onClick={()=>{setEditingPackageId(p.id);setPackageForm({name:p.name,value:p.value,price:String(p.price),hot:!!p.hot})}}>Edit</button><button className="text-link" disabled={p.source!=='cloud'} onClick={()=>removeStorePackage(p)}>Delete</button></div></td></tr>)}</tbody></table></div><p className="admin-note">Demo packages ko edit/delete karne ke liye pehle neeche se Add? Firestore mein migrate karein: pehle demo list ka import option agle update mein add kar sakte hain.</p></div></> :
+        active === 'Manage Support' && isAdmin ? <><div className="eyebrow">CUSTOMER CARE ADMIN</div><h2>SUPPORT <span className="gradient-text">TICKETS</span></h2><p className="section-intro">All customer tickets review karein, status update karein aur resolved tickets remove karein.</p><div className="custom-orders-list">{adminTickets.map(ticket=><article className="custom-order-card" key={ticket.id}><div className="custom-order-card-top"><div><strong>{ticket.subject}</strong><small>{ticket.id} · {ticket.userId}</small><small>{ticket.orderId || 'No order reference'}</small></div><StatusPill>{ticket.status||'open'}</StatusPill></div><p>{ticket.message}</p><div className="custom-admin-actions"><button className="outline-btn" onClick={()=>updateAdminTicket(ticket.id,'open')}>Open</button><button className="outline-btn" onClick={()=>updateAdminTicket(ticket.id,'in_progress')}>In progress</button><button className="primary-btn" onClick={()=>updateAdminTicket(ticket.id,'resolved')}>Resolve</button><button className="text-link" onClick={()=>deleteAdminTicket(ticket.id)}>Delete</button></div></article>)}{!adminTickets.length && <div className="ticket-empty">No support tickets found.</div>}</div></> :
+        active === 'Users' && isAdmin ? <><div className="eyebrow">ACCOUNT DIRECTORY</div><h2>REGISTERED <span className="gradient-text">USERS</span></h2><p className="section-intro">User accounts ka overview. Role/security changes Firebase Authentication Admin SDK se hi kiye jaane chahiye.</p><div className="admin-dashboard-panel"><div className="admin-panel-heading"><div><strong>{adminUsers.length} USER PROFILES</strong><small>Profile data from Firestore</small></div></div><div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Name</th><th>Email</th><th>UID</th></tr></thead><tbody>{adminUsers.map(user=><tr key={user.id}><td>{user.displayName||'—'}</td><td>{user.email||'—'}</td><td>{user.id}</td></tr>)}</tbody></table></div></div></> :
+        active === 'Orders' && isAdmin ? <><div className="eyebrow">ORDER CONTROL</div><h2>ALL <span className="gradient-text">ORDERS</span></h2><p className="section-intro">Secure server-side order records. Is project mein abhi order/payment records read-only hain.</p><div className="admin-dashboard-panel"><div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Order ID</th><th>Customer</th><th>Amount</th><th>Status</th></tr></thead><tbody>{adminOrders.map(item=><tr key={item.id}><td>{item.id}</td><td>{item.userId||item.customerEmail||'—'}</td><td>{item.amount!=null?money(item.amount):'—'}</td><td>{item.status||'—'}</td></tr>)}</tbody></table></div><p className="admin-note">Order/payment status ko direct browser se edit nahi kiya ja sakta; verified backend endpoint required hai. This protects payment records from tampering.</p></div></> :
         active === 'Custom Orders' && isAdmin ? <><div className="eyebrow">ADMIN WORKSPACE</div><h2>CUSTOM <span className="gradient-text">ORDERS</span></h2><p className="section-intro">Review customer requests, confirm delivery window and update order progress.</p><div className="custom-orders-list admin-custom-orders">{customOrders.length ? customOrders.map(item=><article className="custom-order-card" key={item.id}><div className="custom-order-card-top"><div><strong>{item.guildName}</strong><small>Level {item.level} · {item.server} · {item.id}</small><small>{item.customerEmail || item.userId} · {item.contact}</small></div><StatusPill>{item.status}</StatusPill></div><div className="custom-admin-actions">{item.status==='pending' && <button className="primary-btn" onClick={()=>updateCustomOrderStatus(item.id,'confirmed')}>Confirm order · start 72h</button>}{item.status==='confirmed' && <button className="outline-btn" onClick={()=>updateCustomOrderStatus(item.id,'in_progress')}>Mark in production</button>}{item.status!=='delivered' && item.status!=='cancelled' && <button className="outline-btn" onClick={()=>updateCustomOrderStatus(item.id,'delivered')}>Mark delivered</button>}{item.status!=='delivered' && item.status!=='cancelled' && <button className="text-link" onClick={()=>updateCustomOrderStatus(item.id,'cancelled')}>Cancel order</button>}</div></article>) : <div className="ticket-empty"><Package size={22}/><span>No custom guild orders yet.</span></div>}</div></> :
         active === 'Support' ? <><div className="eyebrow">CUSTOMER CARE</div><h2>WE'VE GOT <span className="gradient-text">YOU.</span></h2><p className="section-intro">Get help with a listing, order status, transfer review or a dispute.</p><div className="support-tabs"><button className={supportTab==='faq'?'selected':''} onClick={()=>setSupportTab('faq')}><CircleHelp size={16}/> FAQs</button><button className={supportTab==='steps'?'selected':''} onClick={()=>setSupportTab('steps')}><Truck size={16}/> Transfer steps</button><button className={supportTab==='tickets'?'selected':''} onClick={()=>setSupportTab('tickets')}><Ticket size={16}/> My tickets</button></div>{supportTab==='faq' ? <div className="faq-list"><details open><summary>Is guild transfer instant?</summary><p>No. The in-game transfer must be completed by an authorised person and may depend on game rules and eligibility.</p></details><details><summary>When is an order marked complete?</summary><p>After the seller records completion and the buyer confirms receipt, subject to dispute and refund policies.</p></details><details><summary>Can I cancel a request?</summary><p>Cancellation and refund eligibility must be reviewed against the published terms and payment status.</p></details><details><summary>Does this site collect my game password?</summary><p>The intended design does not ask customers to share their game password. Never share passwords or one-time codes.</p></details></div> : supportTab==='steps' ? <div className="order-panel"><TransferTimeline current={2}/><p className="disclaimer">The actual transfer is a human-verified in-game action, not an automated game API operation.</p></div> : <div className="ticket-workspace"><form className="ticket-form" onSubmit={submitSupportTicket}><div className="ticket-form-heading"><strong>CREATE A SUPPORT TICKET</strong><small>Tell us what happened. Never include passwords or OTPs.</small></div><label>Issue type<input required maxLength="120" value={ticketForm.subject} onChange={e=>setTicketForm({...ticketForm,subject:e.target.value})} placeholder="e.g. Order status, listing issue"/></label><label>Order reference (optional)<input maxLength="80" value={ticketForm.orderId} onChange={e=>setTicketForm({...ticketForm,orderId:e.target.value})} placeholder="GV-1234567"/></label><label>Describe your issue<textarea required minLength="10" maxLength="3000" rows="4" value={ticketForm.message} onChange={e=>setTicketForm({...ticketForm,message:e.target.value})} placeholder="Explain how we can help (10–3000 characters)"/></label><button className="primary-btn" disabled={ticketSaving}>{ticketSaving?'Submitting…':'Submit ticket'} <ArrowUpRight size={16}/></button></form><div className="ticket-list"><div className="ticket-list-heading"><strong>YOUR TICKETS</strong><small>{supportTickets.length} saved</small></div>{supportTickets.length ? supportTickets.map(ticket=><article className="ticket-card" key={ticket.id}><div className="ticket-card-top"><strong>{ticket.subject}</strong><span className={ticket.source==='cloud'?'ticket-cloud':'ticket-local'}>{ticket.source==='cloud'?'SUBMITTED':'DEVICE ONLY'}</span></div><p>{ticket.message}</p><div className="ticket-card-meta"><span>{ticket.id}</span><span>{ticket.status==='open'?'Open':'Updated'}</span></div></article>) : <div className="ticket-empty"><Ticket size={22}/><span>No support tickets yet.</span></div>}</div><p className="ticket-disclaimer">{ticketStorageMode==='cloud'?'Cloud ticket connection available for this account.':'Local preview: tickets stay on this device until Firestore access is enabled.'} Cloud tickets require sign-in and published Firestore rules.</p></div>}<div className="support-contact"><Headset/><div><strong>Still need help?</strong><span>Use the contact form and include your order reference.</span></div><button className="text-link" onClick={() => go('Contact')}>Contact us <ArrowRight size={15}/></button></div></> :
         active === 'About' ? <><div className="eyebrow">WHO WE ARE</div><h2>BUILT FOR THE <span className="gradient-text">COMMUNITY.</span></h2><p className="section-intro">GuildVerse is a marketplace concept for discovering guild listings and following a transparent, human-verified transfer process. It is an independent community project and is not affiliated with Garena.</p><div className="about-cards"><div><Swords/><h3>Discover</h3><p>Explore guild listings with clear stats and highlights.</p></div><div><ShieldCheck/><h3>Review</h3><p>Check ownership, availability and eligibility before payment.</p></div><div><MessageCircle/><h3>Confirm</h3><p>Keep seller and buyer confirmations recorded against an order.</p></div></div></> :
