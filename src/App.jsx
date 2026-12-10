@@ -90,7 +90,7 @@ export default function App() {
       setOrdersReady(true)
       setSignedInUser(user ? { uid: user.uid, email: user.email || '', displayName: user.displayName || '' } : null)
       try {
-        const token = user ? await getIdTokenResult(user) : null
+        const token = user ? await getIdTokenResult(user, true) : null
         setIsAdmin(token?.claims?.admin === true)
       } catch {
         setIsAdmin(false)
