@@ -142,24 +142,46 @@ export default function App() {
     if (!isAdmin || !db) return
     let cancelled = false
     setAdminDataLoading(true)
-    Promise.all([
-      getDocs(collection(db, 'guilds')),
-      getDocs(collection(db, 'store_packages')),
-      getDocs(collection(db, 'users')),
-      getDocs(collection(db, 'support_tickets')),
-      getDocs(collection(db, 'orders'))
-    ]).then(([guildSnap, packageSnap, userSnap, ticketSnap, orderSnap]) => {
+    const sources = [
+      ['guilds', () => getDocs(collection(db, 'guilds'))],
+      ['store_packages', () => getDocs(collection(db, 'store_packages'))],
+      ['users', () => getDocs(collection(db, 'users'))],
+      ['support_tickets', () => getDocs(collection(db, 'support_tickets'))],
+      ['orders', () => getDocs(collection(db, 'orders'))]
+    ]
+    Promise.allSettled(sources.map(([, load]) => load())).then(results => {
       if (cancelled) return
-      const cloudGuilds = guildSnap.docs.map(item => ({ id: item.id, ...item.data(), source: 'cloud' }))
-      const cloudPackages = packageSnap.docs.map(item => ({ id: item.id, ...item.data(), source: 'cloud' }))
-      setGuilds(cloudGuilds.length ? cloudGuilds : seedGuilds)
-      setStorePackages(cloudPackages.length ? cloudPackages : seedPackages)
-      setAdminUsers(userSnap.docs.map(item => ({ id: item.id, ...item.data() })))
-      setAdminTickets(ticketSnap.docs.map(item => ({ id: item.id, ...item.data() })).sort((a,b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0)))
-      setAdminOrders(orderSnap.docs.map(item => ({ id: item.id, ...item.data() })))
+      const data = Object.fromEntries(results.map((result, index) => [sources[index][0], result]))
+      const guildResult = data.guilds
+      const packageResult = data.store_packages
+      const userResult = data.users
+      const ticketResult = data.support_tickets
+      const orderResult = data.orders
+      if (guildResult.status === 'fulfilled') {
+        const rows = guildResult.value.docs.map(item => ({ id: item.id, ...item.data(), source: 'cloud' }))
+        setGuilds(rows.length ? rows : seedGuilds)
+      }
+      if (packageResult.status === 'fulfilled') {
+        const rows = packageResult.value.docs.map(item => ({ id: item.id, ...item.data(), source: 'cloud' }))
+        setStorePackages(rows.length ? rows : seedPackages)
+      }
+      if (userResult.status === 'fulfilled') setAdminUsers(userResult.value.docs.map(item => ({ id: item.id, ...item.data() })))
+      if (ticketResult.status === 'fulfilled') {
+        setAdminTickets(ticketResult.value.docs.map(item => ({ id: item.id, ...item.data() })).sort((a,b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0)))
+      }
+      if (orderResult.status === 'fulfilled') setAdminOrders(orderResult.value.docs.map(item => ({ id: item.id, ...item.data() })))
+      const failed = results.flatMap((result, index) => result.status === 'rejected'
+        ? [`${sources[index][0]}: ${result.reason?.code || result.reason?.message || 'read failed'}`]
+        : [])
+      if (failed.length) {
+        console.warn('Some admin collections could not load:', failed)
+        setNotice('Admin access incomplete — ' + failed.join(' | ') + '. Firebase Console mein current firestore.rules Publish karein.')
+      } else {
+        setNotice('')
+      }
     }).catch(error => {
       console.warn('Admin data could not load:', error)
-      if (!cancelled) setNotice('Admin data load nahi hua. Firestore rules publish karein aur admin claim check karein.')
+      if (!cancelled) setNotice('Admin data load nahi hua: ' + (error?.code || error?.message || 'unknown error'))
     }).finally(() => { if (!cancelled) setAdminDataLoading(false) })
     return () => { cancelled = true }
   }, [isAdmin, active])
