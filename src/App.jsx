@@ -363,7 +363,9 @@ export default function App() {
       } catch (uploadError) {
         console.warn('Guild image upload failed:', uploadError)
         setGuildImageUploading(false)
-        setNotice('Image upload failed. Firebase Storage rules/bucket check karein.')
+        const errorCode = uploadError?.code || 'unknown'
+        const errorMessage = uploadError?.message || 'No additional details'
+        setNotice(`Image upload failed (${errorCode}): ${errorMessage}`)
         return
       }
       setGuildImageUploading(false)
