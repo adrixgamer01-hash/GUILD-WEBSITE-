@@ -317,3 +317,7 @@
 .admin-source-label{display:block;margin-top:4px;color:#a99cce;font-size:7px;letter-spacing:.6px}
 .admin-note{line-height:1.7}
 @media(max-width:620px){.admin-form-grid{grid-template-columns:1fr;padding:0 13px}.admin-form-wide{grid-column:auto}.admin-row-actions{flex-wrap:wrap}.admin-table{min-width:560px}}
+
+
+/* Guild image upload preview in admin */
+.guild-image-preview{display:block;width:min(100%,260px);max-height:180px;object-fit:cover;border:1px solid var(--line);border-radius:10px;margin-top:8px}.admin-form-grid label small{color:var(--muted);font-size:9px;line-height:1.5}
