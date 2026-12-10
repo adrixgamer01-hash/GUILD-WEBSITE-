@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import WalletPage from './WalletPage'
-import { auth, db, storage, firebaseConfigured } from './firebase'
-import { getDownloadURL, ref as storageRef, uploadBytes } from 'firebase/storage'
+import { auth, db, firebaseConfigured } from './firebase'
 import { addDoc, collection, deleteDoc, doc, getDoc, getDocs, query, serverTimestamp, setDoc, updateDoc, where } from 'firebase/firestore'
 import { createUserWithEmailAndPassword, getIdTokenResult, onAuthStateChanged, sendPasswordResetEmail, signInWithEmailAndPassword, signOut, updateProfile } from 'firebase/auth'
 import { Canvas } from '@react-three/fiber'
@@ -351,22 +350,34 @@ export default function App() {
     }
     let imageUrl = guildForm.imageUrl.trim()
     if (guildImageFile) {
-      if (!storage) { setNotice('Firebase Storage configured nahi hai. Storage bucket setup karein.'); return }
       if (!guildImageFile.type.startsWith('image/') || guildImageFile.size > 5 * 1024 * 1024) {
         setNotice('Guild image JPG/PNG/WebP honi chahiye aur 5 MB se chhoti.'); return
       }
       setGuildImageUploading(true)
       try {
-        const safeName = guildImageFile.name.replace(/[^a-zA-Z0-9._-]/g, '-')
-        const imageRef = storageRef(storage, `guild-images/${Date.now()}-${safeName}`)
-        await uploadBytes(imageRef, guildImageFile, { contentType: guildImageFile.type })
-        imageUrl = await getDownloadURL(imageRef)
+        const token = await auth.currentUser?.getIdToken()
+        if (!token) throw new Error('Please sign in again before uploading.')
+        const signatureResponse = await fetch('/api/cloudinary-signature', {
+          method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ folder: 'guild-images' })
+        })
+        const signatureData = await signatureResponse.json()
+        if (!signatureResponse.ok) throw new Error(signatureData.error || 'Could not prepare secure image upload.')
+        const uploadData = new FormData()
+        uploadData.append('file', guildImageFile)
+        uploadData.append('api_key', signatureData.apiKey)
+        uploadData.append('timestamp', String(signatureData.timestamp))
+        uploadData.append('folder', signatureData.folder)
+        uploadData.append('public_id', signatureData.publicId)
+        uploadData.append('signature', signatureData.signature)
+        const uploadResponse = await fetch(`https://api.cloudinary.com/v1_1/${signatureData.cloudName}/image/upload`, { method: 'POST', body: uploadData })
+        const uploaded = await uploadResponse.json()
+        if (!uploadResponse.ok || !uploaded.secure_url) throw new Error(uploaded.error?.message || 'Cloudinary upload failed.')
+        imageUrl = uploaded.secure_url
       } catch (uploadError) {
         console.warn('Guild image upload failed:', uploadError)
         setGuildImageUploading(false)
-        const errorCode = uploadError?.code || 'unknown'
-        const errorMessage = uploadError?.message || 'No additional details'
-        setNotice(`Image upload failed (${errorCode}): ${errorMessage}`)
+        setNotice(`Image upload failed: ${uploadError?.message || 'Please try again.'}`)
         return
       }
       setGuildImageUploading(false)
