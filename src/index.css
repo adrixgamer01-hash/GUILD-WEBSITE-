@@ -247,3 +247,33 @@
 .ticket-empty svg{color:#b69aff}
 .ticket-disclaimer{grid-column:1/-1;font-size:9px;line-height:1.6;color:var(--muted);margin:0}
 @media(max-width:700px){.ticket-workspace{grid-template-columns:1fr}.ticket-form,.ticket-list{padding:15px}.ticket-disclaimer{grid-column:auto}.support-tabs{flex-wrap:wrap}.support-tabs button{padding:9px 11px}}
+
+
+/* Custom guild order section */
+.custom-order-layout{max-width:980px;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(260px,.85fr);gap:18px;margin-top:24px;align-items:stretch}
+.custom-order-form,.custom-order-info{padding:22px;border:1px solid var(--line);border-radius:12px;background:linear-gradient(145deg,#ffffff0b,#ffffff03);display:grid;gap:15px;align-content:start}
+.custom-order-form label{display:grid;gap:7px;color:#c4bfd4;font-size:10px}
+.custom-order-form input,.custom-order-form select{width:100%;min-height:44px;padding:11px 13px;border:1px solid var(--line);border-radius:7px;background:#141321;color:#f5f1ff;font:inherit;font-size:12px;outline:0}
+.custom-order-form input:focus,.custom-order-form select:focus{border-color:#9d79ff}
+.custom-order-form .primary-btn:disabled{opacity:.6;cursor:wait}
+.custom-order-info{background:radial-gradient(ellipse at 90% 8%,#875cff25,transparent 48%),linear-gradient(145deg,#19152b,#101321)}
+.custom-info-icon{width:52px;height:52px;display:grid;place-items:center;border:1px solid #a17aff55;border-radius:13px;background:#9b72ff18;color:#c5aaff}
+.custom-order-info h3{font-family:'Barlow Condensed';font-size:30px;margin:0}
+.custom-order-info p{font-size:11px;line-height:1.8;color:var(--muted);margin:0}
+.custom-delivery{display:flex;align-items:center;gap:12px;margin-top:8px;padding:14px;border:1px solid #9b72ff44;border-radius:9px;background:#9b72ff10;color:#c7adff}
+.custom-delivery div{display:grid;gap:5px}
+.custom-delivery strong{font-size:9px;letter-spacing:1px}
+.custom-delivery small{font-size:9px;color:#b7b0ca}
+.custom-orders-list{max-width:980px;margin-top:26px;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#ffffff05}
+.custom-orders-list>.order-history-heading{border-bottom:1px solid var(--line)}
+.custom-order-card{padding:16px 18px;border-bottom:1px solid #ffffff12;display:grid;gap:12px}
+.custom-order-card:last-child{border-bottom:0}
+.custom-order-card-top{display:flex;justify-content:space-between;align-items:flex-start;gap:14px}
+.custom-order-card-top>div{display:grid;gap:6px;min-width:0}
+.custom-order-card-top strong{font-size:13px;overflow-wrap:anywhere}
+.custom-order-card-top small{font-size:9px;color:var(--muted);overflow-wrap:anywhere}
+.custom-delivery-note{font-size:9px;color:#bda8ff}
+.custom-admin-actions{display:flex;flex-wrap:wrap;align-items:center;gap:9px}
+.custom-admin-actions .primary-btn,.custom-admin-actions .outline-btn{padding:10px 13px;font-size:9px}
+.custom-admin-actions .text-link{font-size:9px}
+@media(max-width:700px){.custom-order-layout{grid-template-columns:1fr}.custom-order-form,.custom-order-info{padding:16px}.custom-order-card{padding:14px}.custom-order-card-top{flex-direction:column}.custom-admin-actions{align-items:stretch}.custom-admin-actions button{width:100%;justify-content:center}}
