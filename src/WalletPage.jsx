@@ -169,7 +169,7 @@ export default function WalletPage({ user, isAdmin, onNotice }) {
     </div>
     {isAdmin && <div className="wallet-history-panel">
       <div className="wallet-panel-heading"><strong>ADMIN · MANAGE PAYMENT QR CODES</strong><small>5 payment options</small></div>
-      <div className="wallet-qr-admin-grid">{methods.filter(item => item.id !== 'FamPay' && item.id !== 'UPI').map(item => {
+      <div className="wallet-qr-admin-grid">{methods.filter(item => item.id !== 'UPI').map(item => {
         const qrId = item.id.replaceAll(' ', '-').toLowerCase()
         const saved = paymentQrs.find(q => q.id === qrId)
         return <div className="wallet-qr-admin-card" key={item.id}>
