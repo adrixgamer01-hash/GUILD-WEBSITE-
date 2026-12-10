@@ -21,6 +21,7 @@ export default function WalletPage({ user, isAdmin, onNotice, adminOnly = false 
   const [amount, setAmount] = useState('100')
   const [custom, setCustom] = useState('')
   const [method, setMethod] = useState('')
+  const [utr, setUtr] = useState('')
   const [saving, setSaving] = useState(false)
   const [loading, setLoading] = useState(true)
   const [reviewing, setReviewing] = useState('')
@@ -125,17 +126,17 @@ export default function WalletPage({ user, isAdmin, onNotice, adminOnly = false 
 
   async function requestDeposit(event) {
     event.preventDefault()
-    if (!user || !db || !validAmount || !method) {
-      onNotice?.('Minimum ₹50, maximum ₹50,000, whole-number amount aur payment method select karein.')
+    if (!user || !db || !validAmount || !method || utr.trim().length < 6) {
+      onNotice?.('Minimum ₹50, maximum ₹50,000, payment method aur valid UTR/Transaction ID enter karein.')
       return
     }
     setSaving(true)
     try {
       await addDoc(collection(db, 'wallet_deposits'), {
-        userId: user.uid, amount: selectedAmount, method, status: 'Pending',
+        userId: user.uid, customerEmail: user.email || '', amount: selectedAmount, method, utr: utr.trim(), status: 'Pending',
         mode: 'preview_manual_review', createdAt: serverTimestamp()
       })
-      setAmount('100'); setCustom(''); setMethod('')
+      setAmount('100'); setCustom(''); setMethod(''); setUtr('')
       await refresh()
       onNotice?.('Deposit request submit ho gayi. Admin review pending hai; abhi koi payment collect nahi hui.')
     } catch (error) {
@@ -163,6 +164,19 @@ export default function WalletPage({ user, isAdmin, onNotice, adminOnly = false 
     } catch (error) {
       console.warn('Wallet approval failed:', error)
       onNotice?.('Approval fail hua. Published Firestore rules aur admin access check karein.')
+    } finally { setReviewing('') }
+  }
+
+  async function rejectDeposit(item) {
+    if (!isAdmin || !db || item.status !== 'Pending') return
+    setReviewing(item.id)
+    try {
+      await setDoc(doc(db, 'wallet_deposits', item.id), { status: 'Rejected', reviewedAt: serverTimestamp(), reviewedBy: user.uid }, { merge: true })
+      await refresh()
+      onNotice?.('Payment request rejected. Wallet balance was not credited.')
+    } catch (error) {
+      console.warn('Wallet rejection failed:', error)
+      onNotice?.('Reject fail hua. Admin access aur Firestore rules check karein.')
     } finally { setReviewing('') }
   }
 
@@ -216,13 +230,14 @@ export default function WalletPage({ user, isAdmin, onNotice, adminOnly = false 
             ? <div className="wallet-qr-preview"><strong>{dynamicQrUrl ? `PAY EXACTLY ${money(selectedAmount)} · ${method.toUpperCase()}` : `SCAN THIS ${method.toUpperCase()} QR`}</strong><img src={dynamicQrUrl || savedQr.imageUrl} alt={`${method} payment QR`}/><small>{dynamicQrUrl ? 'Amount is pre-filled in the UPI payment request. Confirm recipient and amount in your UPI app before paying.' : 'Admin needs to add a UPI ID to generate an amount-specific QR. This uploaded QR may not pre-fill the amount.'}</small></div>
             : <p className="wallet-empty">Is payment app ka QR abhi admin ne configure nahi kiya hai.</p>
         })()}
-        <div className="wallet-preview-warning"><Clock3 size={16}/><span>Preview/manual review only: QR dikh sakta hai, lekin website payment automatically verify nahi karti. Payment karne se pehle recipient details verify karein.</span></div>
-        <button className="primary-btn" type="submit" disabled={saving || !validAmount || !method}>{saving ? 'Submitting…' : 'Submit deposit request'}</button>
+        <label className="wallet-custom-label">UPI UTR / TRANSACTION ID<input type="text" required minLength="6" maxLength="40" value={utr} onChange={e => setUtr(e.target.value)} placeholder="Enter transaction reference"/></label>
+        <div className="wallet-preview-warning"><Clock3 size={16}/><span>Payment request admin approval tak Pending rahegi. UPI payment karne ke baad hi UTR submit karein. Website payment automatically verify nahi karti.</span></div>
+        <button className="primary-btn" type="submit" disabled={saving || !validAmount || !method || utr.trim().length < 6}>{saving ? 'Submitting…' : 'Submit payment for approval'}</button>
       </form>
     </div>
     <div className="wallet-history-panel">
       <div className="wallet-panel-heading"><strong>DEPOSIT HISTORY</strong><small>{orderedHistory.length} requests</small></div>
-      {orderedHistory.length ? orderedHistory.map(item => <div className="wallet-deposit-row" key={item.id}><div><strong>{money(item.amount)} · {item.method}</strong><small>{item.id}</small></div><span className={'wallet-status '+(item.status==='Approved'?'approved':'pending')}>{item.status || 'Pending'}</span></div>) : <p className="wallet-empty">Abhi koi deposit request nahi hai.</p>}
+      {orderedHistory.length ? orderedHistory.map(item => <div className="wallet-deposit-row" key={item.id}><div><strong>{money(item.amount)} · {item.method}</strong><small>UTR: {item.utr || 'Not provided'} · {item.id}</small></div><span className={'wallet-status '+(item.status==='Approved'?'approved':'pending')}>{item.status || 'Pending'}</span></div>) : <p className="wallet-empty">Abhi koi deposit request nahi hai.</p>}
     </div>
     {isAdmin && <div className="wallet-history-panel">
       <div className="wallet-panel-heading"><strong>ADMIN · MANAGE PAYMENT QR CODES</strong><small>5 payment options</small></div>
@@ -241,7 +256,7 @@ export default function WalletPage({ user, isAdmin, onNotice, adminOnly = false 
     </div>}
     {isAdmin && <div className="wallet-history-panel">
       <div className="wallet-panel-heading"><strong>ADMIN · PENDING DEPOSITS</strong><small>{adminDeposits.length} pending</small></div>
-      {adminDeposits.map(item => <div className="wallet-deposit-row" key={item.id}><div><strong>{money(item.amount)} · {item.method}</strong><small>User: {item.userId}</small></div><button className="outline-btn" disabled={reviewing===item.id} onClick={() => approve(item)}>{reviewing===item.id?'Approving…':'Approve preview credit'}</button></div>)}
+      {adminDeposits.map(item => <div className="wallet-deposit-row" key={item.id}><div><strong>{money(item.amount)} · {item.method}</strong><small>Customer: {item.customerEmail || item.userId}</small><small>User ID: {item.userId}</small><small>UTR / Transaction ID: {item.utr || 'Not provided'}</small><small>Request: {item.id}</small></div><div className="custom-admin-actions"><button className="primary-btn" disabled={reviewing===item.id} onClick={() => approve(item)}>Approve</button><button className="outline-btn" disabled={reviewing===item.id} onClick={() => rejectDeposit(item)}>Reject</button></div></div>)}
       {!adminDeposits.length && <p className="wallet-empty">No pending requests.</p>}
     </div>}
     <p className="disclaimer">QR images are hosted on Cloudinary. Payment confirmation is still manual; no payment gateway, automatic verification, refund or cash withdrawal is enabled.</p>
