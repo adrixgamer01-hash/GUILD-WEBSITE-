@@ -26,6 +26,8 @@ export default function WalletPage({ user, isAdmin, onNotice, adminOnly = false 
   const [reviewing, setReviewing] = useState('')
   const [paymentQrs, setPaymentQrs] = useState([])
   const [qrUploading, setQrUploading] = useState('')
+  const [vpaDrafts, setVpaDrafts] = useState({})
+  const [vpaSaving, setVpaSaving] = useState('')
 
   async function refresh() {
     if (!user || !db) return
@@ -42,6 +44,14 @@ export default function WalletPage({ user, isAdmin, onNotice, adminOnly = false 
       setAdminDeposits(all.docs.map(d => ({ id: d.id, ...d.data() })))
     }
   }
+
+  useEffect(() => {
+    setVpaDrafts(current => {
+      const next = { ...current }
+      paymentQrs.forEach(item => { if (next[item.id] === undefined) next[item.id] = item.vpa || '' })
+      return next
+    })
+  }, [paymentQrs])
 
   useEffect(() => {
     let live = true
@@ -93,6 +103,24 @@ export default function WalletPage({ user, isAdmin, onNotice, adminOnly = false 
     } finally {
       setQrUploading('')
     }
+  }
+
+  async function saveVpa(item) {
+    if (!isAdmin || !user || !db) return
+    const vpa = String(vpaDrafts[item.id] || '').trim()
+    if (!/^[A-Za-z0-9._-]{2,256}@[A-Za-z0-9.-]{2,64}$/.test(vpa)) {
+      onNotice?.('Valid UPI ID enter karein, jaise name@upi.')
+      return
+    }
+    setVpaSaving(item.id)
+    try {
+      await setDoc(doc(db, 'payment_qrs', item.id), { name: item.label, vpa, updatedAt: serverTimestamp(), updatedBy: user.uid }, { merge: true })
+      await refresh()
+      onNotice?.(`${item.label} UPI ID saved. Ab selected amount ka QR banega.`)
+    } catch (error) {
+      console.warn('UPI ID save failed:', error)
+      onNotice?.('UPI ID save nahi hui. Admin access aur Firestore rules check karein.')
+    } finally { setVpaSaving('') }
   }
 
   async function requestDeposit(event) {
@@ -151,6 +179,8 @@ export default function WalletPage({ user, isAdmin, onNotice, adminOnly = false 
         return <div className="wallet-qr-admin-card" key={item.id}>
           <strong>{item.label}</strong>
           {saved?.imageUrl && <img src={saved.imageUrl} alt={`${item.label} QR preview`}/>}
+          <label className="wallet-custom-label">UPI ID (VPA)<input type="text" value={vpaDrafts[qrId] ?? saved?.vpa ?? ''} onChange={event => setVpaDrafts(current => ({ ...current, [qrId]: event.target.value }))} placeholder="example@upi" autoComplete="off"/></label>
+          <button type="button" className="outline-btn" disabled={vpaSaving === qrId} onClick={() => saveVpa({ id: qrId, label: item.label })}>{vpaSaving === qrId ? 'Saving…' : 'Save UPI ID'}</button>
           <label className="outline-btn">{qrUploading === qrId ? 'Uploading…' : saved?.imageUrl ? 'Replace QR image' : 'Upload QR image'}<input type="file" accept="image/png,image/jpeg,image/webp" disabled={qrUploading === qrId} onChange={event => { const file = event.target.files?.[0]; if (file) uploadPaymentQr({ id: qrId, label: item.label }, file); event.target.value = '' }} hidden/></label>
           <small>JPG / PNG / WebP · max 5 MB</small>
         </div>
@@ -177,8 +207,15 @@ export default function WalletPage({ user, isAdmin, onNotice, adminOnly = false 
         {amount === 'custom' && <label className="wallet-custom-label">CUSTOM AMOUNT (₹)<input type="number" min="50" max="50000" step="1" value={custom} onChange={e => setCustom(e.target.value)} placeholder="Enter amount"/></label>}
         <div className="wallet-method-heading">CHOOSE PAYMENT APP</div>
         <div className="wallet-method-grid">{methods.map(item => <button type="button" key={item.id} className={'wallet-method-option '+(method===item.id?'selected':'')} onClick={() => setMethod(item.id)}><span className={'wallet-method-icon '+item.id.toLowerCase().replaceAll(' ','')}>{item.logo}</span><span><strong>{item.label}</strong><small>Manual review request</small></span></button>)}</div>
-        {method && paymentQrs.find(q => q.id === method.replaceAll(' ', '-').toLowerCase())?.imageUrl && <div className="wallet-qr-preview"><strong>SCAN THIS {method.toUpperCase()} QR</strong><img src={paymentQrs.find(q => q.id === method.replaceAll(' ', '-').toLowerCase()).imageUrl} alt={`${method} payment QR`}/><small>Verify the recipient name and amount before making any payment.</small></div>}
-        {method && !paymentQrs.find(q => q.id === method.replaceAll(' ', '-').toLowerCase())?.imageUrl && <p className="wallet-empty">Is payment app ka QR abhi admin ne upload nahi kiya hai.</p>}
+        {method && (() => {
+          const qrId = method.replaceAll(' ', '-').toLowerCase()
+          const savedQr = paymentQrs.find(q => q.id === qrId)
+          const dynamicUpiUri = savedQr?.vpa && validAmount ? `upi://pay?pa=${encodeURIComponent(savedQr.vpa)}&pn=${encodeURIComponent('GUILD SHOP')}&am=${selectedAmount}&cu=INR&tn=${encodeURIComponent('Wallet deposit')}` : ''
+          const dynamicQrUrl = dynamicUpiUri ? `https://api.qrserver.com/v1/create-qr-code/?size=280x280&margin=12&data=${encodeURIComponent(dynamicUpiUri)}` : ''
+          return dynamicQrUrl || savedQr?.imageUrl
+            ? <div className="wallet-qr-preview"><strong>{dynamicQrUrl ? `PAY EXACTLY ${money(selectedAmount)} · ${method.toUpperCase()}` : `SCAN THIS ${method.toUpperCase()} QR`}</strong><img src={dynamicQrUrl || savedQr.imageUrl} alt={`${method} payment QR`}/><small>{dynamicQrUrl ? 'Amount is pre-filled in the UPI payment request. Confirm recipient and amount in your UPI app before paying.' : 'Admin needs to add a UPI ID to generate an amount-specific QR. This uploaded QR may not pre-fill the amount.'}</small></div>
+            : <p className="wallet-empty">Is payment app ka QR abhi admin ne configure nahi kiya hai.</p>
+        })()}
         <div className="wallet-preview-warning"><Clock3 size={16}/><span>Preview/manual review only: QR dikh sakta hai, lekin website payment automatically verify nahi karti. Payment karne se pehle recipient details verify karein.</span></div>
         <button className="primary-btn" type="submit" disabled={saving || !validAmount || !method}>{saving ? 'Submitting…' : 'Submit deposit request'}</button>
       </form>
@@ -195,6 +232,8 @@ export default function WalletPage({ user, isAdmin, onNotice, adminOnly = false 
         return <div className="wallet-qr-admin-card" key={item.id}>
           <strong>{item.label}</strong>
           {saved?.imageUrl && <img src={saved.imageUrl} alt={`${item.label} QR preview`}/>}
+          <label className="wallet-custom-label">UPI ID (VPA)<input type="text" value={vpaDrafts[qrId] ?? saved?.vpa ?? ''} onChange={event => setVpaDrafts(current => ({ ...current, [qrId]: event.target.value }))} placeholder="example@upi" autoComplete="off"/></label>
+          <button type="button" className="outline-btn" disabled={vpaSaving === qrId} onClick={() => saveVpa({ id: qrId, label: item.label })}>{vpaSaving === qrId ? 'Saving…' : 'Save UPI ID'}</button>
           <label className="outline-btn">{qrUploading === qrId ? 'Uploading…' : saved?.imageUrl ? 'Replace QR image' : 'Upload QR image'}<input type="file" accept="image/png,image/jpeg,image/webp" disabled={qrUploading === qrId} onChange={event => { const file = event.target.files?.[0]; if (file) uploadPaymentQr({ id: qrId, label: item.label }, file); event.target.value = '' }} hidden/></label>
           <small>JPG / PNG / WebP · max 5 MB</small>
         </div>
