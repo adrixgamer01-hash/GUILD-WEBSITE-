@@ -14,7 +14,7 @@ const methods = [
 ]
 const money = value => '₹' + Number(value || 0).toLocaleString('en-IN')
 
-export default function WalletPage({ user, isAdmin, onNotice }) {
+export default function WalletPage({ user, isAdmin, onNotice, adminOnly = false }) {
   const [balance, setBalance] = useState(0)
   const [history, setHistory] = useState([])
   const [adminDeposits, setAdminDeposits] = useState([])
@@ -139,6 +139,26 @@ export default function WalletPage({ user, isAdmin, onNotice }) {
   }
 
   const orderedHistory = useMemo(() => history, [history])
+  if (adminOnly && isAdmin) return <div className="wallet-page">
+    <div className="eyebrow">PAYMENT SETTINGS</div>
+    <h2>MANAGE <span className="gradient-text">QR CODES</span></h2>
+    <p className="section-intro">Customer wallet mein dikhne wale payment QR yahan upload ya replace karein. JPG / PNG / WebP · max 5 MB.</p>
+    <div className="wallet-history-panel">
+      <div className="wallet-panel-heading"><strong>ADMIN · PAYMENT QR CODES</strong><small>5 payment options</small></div>
+      <div className="wallet-qr-admin-grid">{methods.filter(item => item.id !== 'UPI').map(item => {
+        const qrId = item.id.replaceAll(' ', '-').toLowerCase()
+        const saved = paymentQrs.find(q => q.id === qrId)
+        return <div className="wallet-qr-admin-card" key={item.id}>
+          <strong>{item.label}</strong>
+          {saved?.imageUrl && <img src={saved.imageUrl} alt={`${item.label} QR preview`}/>}
+          <label className="outline-btn">{qrUploading === qrId ? 'Uploading…' : saved?.imageUrl ? 'Replace QR image' : 'Upload QR image'}<input type="file" accept="image/png,image/jpeg,image/webp" disabled={qrUploading === qrId} onChange={event => { const file = event.target.files?.[0]; if (file) uploadPaymentQr({ id: qrId, label: item.label }, file); event.target.value = '' }} hidden/></label>
+          <small>JPG / PNG / WebP · max 5 MB</small>
+        </div>
+      })}</div>
+    </div>
+    <p className="disclaimer">QR images Cloudinary par host hote hain. QR upload karna payment gateway ya automatic payment verification enable nahi karta.</p>
+  </div>
+
   if (!user) return <div className="wallet-empty">Wallet dekhne ke liye sign in karein.</div>
 
   return <div className="wallet-page">
