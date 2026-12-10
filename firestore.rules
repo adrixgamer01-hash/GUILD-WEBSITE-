@@ -95,6 +95,30 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Wallet preview ledger. Real payments are not enabled.
+    match /wallets/{userId} {
+      allow read: if isAdmin() || (signedIn() && request.auth.uid == userId);
+      allow create, update, delete: if isAdmin();
+    }
+    match /wallet_deposits/{depositId} {
+      allow create: if signedIn()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.amount is int
+        && request.resource.data.amount >= 50
+        && request.resource.data.amount <= 50000
+        && request.resource.data.method in ['Google Pay', 'PhonePe', 'Paytm', 'BHIM', 'FamPay', 'UPI']
+        && request.resource.data.status == 'Pending'
+        && request.resource.data.mode == 'preview_manual_review'
+        && request.resource.data.keys().hasOnly(['userId', 'amount', 'method', 'status', 'mode', 'createdAt'])
+        && request.resource.data.createdAt == request.time;
+      allow read: if isAdmin() || (signedIn() && resource.data.userId == request.auth.uid);
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reviewedAt', 'reviewedBy'])
+        && request.resource.data.status == 'Approved'
+        && request.resource.data.reviewedBy == request.auth.uid;
+      allow delete: if isAdmin();
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }
