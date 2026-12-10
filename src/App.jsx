@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { auth, db, firebaseConfigured } from './firebase'
-import { addDoc, collection, doc, getDoc, getDocs, query, serverTimestamp, setDoc, where } from 'firebase/firestore'
-import { createUserWithEmailAndPassword, onAuthStateChanged, sendPasswordResetEmail, signInWithEmailAndPassword, signOut, updateProfile } from 'firebase/auth'
+import { addDoc, collection, doc, getDoc, getDocs, query, serverTimestamp, setDoc, updateDoc, where } from 'firebase/firestore'
+import { createUserWithEmailAndPassword, getIdTokenResult, onAuthStateChanged, sendPasswordResetEmail, signInWithEmailAndPassword, signOut, updateProfile } from 'firebase/auth'
 import { Canvas } from '@react-three/fiber'
 import { Float, Stars } from '@react-three/drei'
 import gsap from 'gsap'
@@ -21,6 +21,11 @@ const guilds = [
   { id: 'g-106', name: 'ONYX ELITE', tag: 'ONYX', level: 7, members: '45/55', glory: '2.6M', price: 4599, type: 'Elite', color: '#c1a3ff', desc: 'A premium visual identity with a high-level guild listing.', perks: ['Level 7 guild', '2.6M listed glory', 'Premium guild identity', 'Guided ownership-transfer assistance'] },
 ]
 const packages = [{ name: 'STARTER', value: '10,000', price: 99 }, { name: 'BOOST', value: '50,000', price: 399, hot: true }, { name: 'ELITE', value: '1,00,000', price: 699 }]
+const freeFireServers = [
+  'India', 'Bangladesh', 'Singapore', 'Middle East', 'Europe', 'Brazil',
+  'North America', 'Indonesia', 'Thailand', 'Vietnam', 'Pakistan', 'Taiwan',
+  'CIS', 'Russia'
+]
 const money = n => '₹' + Number(n).toLocaleString('en-IN')
 const demoOrder = { id: 'GV-2026-001', item: 'NIGHT RAIDERS', amount: 4999, status: 'Transfer review', date: 'Demo order', step: 2 }
 
@@ -61,6 +66,10 @@ export default function App() {
   const [ticketForm, setTicketForm] = useState({ subject: '', message: '', orderId: '' })
   const [ticketSaving, setTicketSaving] = useState(false)
   const [ticketStorageMode, setTicketStorageMode] = useState('device')
+  const [isAdmin, setIsAdmin] = useState(false)
+  const [customGuildForm, setCustomGuildForm] = useState({ guildName: '', level: '1', server: 'India', contact: '' })
+  const [customOrders, setCustomOrders] = useState([])
+  const [customOrderSaving, setCustomOrderSaving] = useState(false)
 
   useEffect(() => { gsap.fromTo('.hero-copy > *', { y: 24, opacity: 0 }, { y: 0, opacity: 1, duration: 0.8, stagger: 0.12, ease: 'power3.out' }) }, [active])
 
@@ -80,6 +89,12 @@ export default function App() {
       }
       setOrdersReady(true)
       setSignedInUser(user ? { uid: user.uid, email: user.email || '', displayName: user.displayName || '' } : null)
+      try {
+        const token = user ? await getIdTokenResult(user) : null
+        setIsAdmin(token?.claims?.admin === true)
+      } catch {
+        setIsAdmin(false)
+      }
       setProfileOpen(false)
       if (!user || !db) return
       try {
@@ -98,6 +113,31 @@ export default function App() {
       }
     })
   }, [])
+
+  useEffect(() => {
+    if (!signedInUser || !db) {
+      setCustomOrders([])
+      return
+    }
+    let cancelled = false
+    const ordersQuery = isAdmin
+      ? query(collection(db, 'custom_guild_orders'))
+      : query(collection(db, 'custom_guild_orders'), where('userId', '==', signedInUser.uid))
+    getDocs(ordersQuery).then(snapshot => {
+      if (cancelled) return
+      const rows = snapshot.docs.map(item => ({ id: item.id, ...item.data() }))
+      rows.sort((a, b) => {
+        const aTime = a.createdAt?.toMillis?.() || a.createdAtMs || 0
+        const bTime = b.createdAt?.toMillis?.() || b.createdAtMs || 0
+        return bTime - aTime
+      })
+      setCustomOrders(rows)
+    }).catch(error => {
+      console.warn('Custom guild orders could not load:', error)
+      if (!cancelled) setNotice('Custom orders could not load. Check your Firestore rules and admin access.')
+    })
+    return () => { cancelled = true }
+  }, [signedInUser, isAdmin, active])
 
   useEffect(() => {
     const key = `guildverse-tickets-${signedInUser?.uid || 'guest'}`
@@ -176,6 +216,72 @@ export default function App() {
     }
   }
 
+  async function submitCustomGuildOrder(event) {
+    event.preventDefault()
+    if (!signedInUser) {
+      setNotice('Please sign in before placing a custom guild order.')
+      setLoginOpen(true)
+      return
+    }
+    const guildName = customGuildForm.guildName.trim()
+    const contact = customGuildForm.contact.trim()
+    if (guildName.length < 3 || guildName.length > 24) {
+      setNotice('Guild name must be between 3 and 24 characters.')
+      return
+    }
+    if (!/^\\+?[0-9\\s-]{7,18}$/.test(contact)) {
+      setNotice('Enter a valid contact number, including country code if needed.')
+      return
+    }
+    if (!db) {
+      setNotice('Firebase is not configured. Please try again after setup.')
+      return
+    }
+    setCustomOrderSaving(true)
+    try {
+      const payload = {
+        userId: signedInUser.uid,
+        customerEmail: signedInUser.email,
+        guildName,
+        level: Number(customGuildForm.level),
+        server: customGuildForm.server,
+        contact,
+        status: 'pending',
+        createdAt: serverTimestamp()
+      }
+      const created = await addDoc(collection(db, 'custom_guild_orders'), payload)
+      setCustomOrders(previous => [{ id: created.id, ...payload, createdAtMs: Date.now() }, ...previous])
+      setCustomGuildForm({ guildName: '', level: '1', server: 'India', contact: '' })
+      setNotice('Custom guild order submitted! Admin confirmation ke baad 3 din ke andar delivery target rahega.')
+    } catch (error) {
+      console.warn('Custom guild order could not be saved:', error)
+      setNotice('Order save nahi hua. Please sign in again and check Firestore rules.')
+    } finally {
+      setCustomOrderSaving(false)
+    }
+  }
+
+  async function updateCustomOrderStatus(orderId, status) {
+    if (!isAdmin || !db) return
+    try {
+      const changes = { status, updatedAt: serverTimestamp() }
+      if (status === 'confirmed') {
+        changes.confirmedAt = serverTimestamp()
+        changes.deliveryDueAt = new Date(Date.now() + 72 * 60 * 60 * 1000)
+      }
+      await updateDoc(doc(db, 'custom_guild_orders', orderId), changes)
+      setCustomOrders(previous => previous.map(item => item.id === orderId
+        ? { ...item, ...changes, confirmedAtMs: status === 'confirmed' ? Date.now() : item.confirmedAtMs }
+        : item))
+      setNotice(status === 'confirmed'
+        ? 'Order confirmed. 72-hour delivery target started.'
+        : 'Custom order status updated.')
+    } catch (error) {
+      console.warn('Custom order status update failed:', error)
+      setNotice('Could not update order. Check admin claim and Firestore rules.')
+    }
+  }
+
   // A tiny, premium UI tick generated locally with Web Audio (no external sound file).
   // Pointer-down keeps playback inside the user's gesture, including on mobile Safari.
   useEffect(() => {
@@ -218,7 +324,7 @@ export default function App() {
     }
   }, [])
   const filtered = useMemo(() => guilds.filter(g => (g.name + g.tag + g.type).toLowerCase().includes(search.toLowerCase())), [search])
-  const nav = ['Home', 'Guilds', 'Glory Store', 'My Orders', 'Support', 'About', 'Contact']
+  const nav = ['Home', 'Guilds', 'Custom Guild Order', 'Glory Store', 'My Orders', ...(isAdmin ? ['Custom Orders'] : []), 'Support', 'About', 'Contact']
 
   function go(item) { setActive(item); setSelected(null); setMobileMenu(false); document.getElementById('content')?.scrollIntoView({ behavior: 'smooth' }) }
   function startOrder(item) {
@@ -274,6 +380,8 @@ export default function App() {
         active === 'Guilds' ? <><div className="eyebrow">THE COLLECTION</div><div className="section-heading"><h2>EXPLORE <span className="gradient-text">GUILDS</span></h2><label className="search-box"><Search size={17}/><input placeholder="Search guilds..." value={search} onChange={e => setSearch(e.target.value)}/></label></div><GuildGrid items={filtered} onSelect={setSelected}/><p className="disclaimer">All listings shown are illustrative demo data, not verified offers.</p></> :
         active === 'Glory Store' ? <><div className="eyebrow">POWER UP YOUR PRESENCE</div><h2>GLORY <span className="gradient-text">STORE</span></h2><p className="section-intro">Browse example packages. Actual Glory fulfilment requires an approved supplier and a verified delivery process.</p><div className="package-grid">{packages.map(x => <div className={x.hot ? 'package-card highlighted' : 'package-card'} key={x.name}>{x.hot && <span className="popular-tag">MOST POPULAR</span>}<Gem size={26}/><small>{x.name} PACKAGE</small><strong>{x.value}</strong><span className="glory-label">GLORY POINTS</span><h3>{money(x.price)}</h3><button className="outline-btn" onClick={() => startOrder({name:x.name+' Glory package',price:x.price})}>Request package <ArrowUpRight size={15}/></button></div>)}</div><p className="disclaimer">Illustrative packages and prices only. Not affiliated with Garena or Free Fire.</p></> :
         active === 'My Orders' ? <><div className="eyebrow">YOUR PURCHASE JOURNEY</div><h2>MY <span className="gradient-text">ORDERS</span></h2><p className="section-intro">Your requests, references and transfer milestones — all in one place.</p>{orderHistory.length > 0 && <div className="order-history"><div className="order-history-heading"><div><strong>RECENT REQUESTS</strong><small>{orderHistory.length} request{orderHistory.length===1?'':'s'} in this session</small></div><span className="status-pill">DEMO HISTORY</span></div><div className="order-history-list">{orderHistory.map(item => <button type="button" className={'order-history-item '+(order?.id===item.id?'active':'')} key={item.id} onClick={() => setOrder(item)}><span className="order-history-icon"><Package size={17}/></span><span className="order-history-copy"><strong>{item.item}</strong><small>{item.id} · {item.date}</small></span><span className="order-history-price">{money(item.amount)}</span><ChevronRight size={16}/></button>)}</div></div>}{order ? <div className="order-panel"><div className="order-top"><div><small>ORDER REFERENCE</small><h3>{order.id}</h3></div><StatusPill tone="amber">{order.status}</StatusPill></div><div className="order-meta"><div><small>ITEM</small><strong>{order.item}</strong></div><div><small>ORDER VALUE</small><strong>{money(order.amount)}</strong></div><div><small>CREATED</small><strong>{order.date}</strong></div></div><div className="order-progress-heading"><strong>TRANSFER PROGRESS</strong><small>Current stage: request received</small></div><TransferTimeline current={order.step}/><div className="order-note"><ShieldCheck size={18}/><span>This is a request preview only. An authorised seller/admin must verify availability, payment and transfer eligibility before any transfer begins.</span></div><button className="outline-btn" onClick={() => go('Support')}>Need help with this order <ArrowRight size={15}/></button></div> : <div className="empty-state"><Package size={28}/><strong>No orders yet</strong><span>Your guild and Glory requests will appear here.</span><button className="primary-btn" onClick={() => go('Guilds')}>Browse guilds <ArrowRight size={15}/></button></div>}<div className="notice-card"><Bell size={18}/><span><strong>Demo mode:</strong> requests are saved in this browser on this device, under the current signed-in account. They are not synced to the cloud or visible on other devices. Cloud order history, verified status updates and cross-device sync require published Firestore rules and a secure server-side order service.</span></div></> :
+        active === 'Custom Guild Order' ? <><div className="eyebrow">MADE TO YOUR SPECIFICATION</div><h2>CUSTOM <span className="gradient-text">GUILD ORDER</span></h2><p className="section-intro">Apne pasand ke naam, level aur server par nayi guild order karein. Admin confirmation ke baad 3 din (72 hours) ke andar delivery target rahega.</p><div className="custom-order-layout"><form className="custom-order-form" onSubmit={submitCustomGuildOrder}><div className="ticket-form-heading"><strong>CREATE YOUR GUILD</strong><small>Order place karne ke liye pehle sign in karein.</small></div><label>Guild name<input required minLength="3" maxLength="24" value={customGuildForm.guildName} onChange={e => setCustomGuildForm({...customGuildForm,guildName:e.target.value})} placeholder="Enter your guild name"/></label><label>Guild level<select value={customGuildForm.level} onChange={e => setCustomGuildForm({...customGuildForm,level:e.target.value})}>{[1,2,3,4,5,6,7].map(level=><option key={level} value={level}>Level {level}</option>)}</select></label><label>Free Fire server<select value={customGuildForm.server} onChange={e => setCustomGuildForm({...customGuildForm,server:e.target.value})}>{freeFireServers.map(server=><option key={server} value={server}>{server}</option>)}</select></label><label>WhatsApp / contact number<input required type="tel" maxLength="18" value={customGuildForm.contact} onChange={e => setCustomGuildForm({...customGuildForm,contact:e.target.value})} placeholder="+91 9876543210"/></label><button className="primary-btn" disabled={customOrderSaving}>{customOrderSaving?'Submitting…':'Place custom order'} <ArrowUpRight size={16}/></button><small className="disclaimer">Payment details and final availability will be confirmed by the admin. Never share your game password or OTP.</small></form><aside className="custom-order-info"><div className="custom-info-icon"><Crown size={26}/></div><span className="eyebrow">YOUR GUILD. YOUR IDENTITY.</span><h3>Built in your chosen name.</h3><p>Choose any guild level from 1 to 7 and select your Free Fire server. Our team will review your request and confirm the order.</p><div className="custom-delivery"><Clock3 size={18}/><div><strong>3-DAY DELIVERY TARGET</strong><small>72 hours after order confirmation</small></div></div></aside></div><div className="custom-orders-list"><div className="order-history-heading"><div><strong>MY CUSTOM GUILD ORDERS</strong><small>{customOrders.length} order{customOrders.length===1?'':'s'}</small></div></div>{customOrders.length ? customOrders.map(item=><article className="custom-order-card" key={item.id}><div className="custom-order-card-top"><div><strong>{item.guildName}</strong><small>Level {item.level} · {item.server} · {item.id}</small></div><StatusPill tone={item.status==='delivered'?'green':item.status==='cancelled'?'amber':'purple'}>{item.status==='pending'?'Pending confirmation':item.status==='confirmed'?'Confirmed':item.status==='in_progress'?'In production':item.status==='delivered'?'Delivered':'Cancelled'}</StatusPill></div>{item.status==='confirmed' || item.status==='in_progress' ? <small className="custom-delivery-note">Delivery target: within 72 hours of confirmation.</small> : null}</article>) : <div className="ticket-empty"><Package size={22}/><span>Your custom guild requests will appear here.</span></div>}</div></> :
+        active === 'Custom Orders' && isAdmin ? <><div className="eyebrow">ADMIN WORKSPACE</div><h2>CUSTOM <span className="gradient-text">ORDERS</span></h2><p className="section-intro">Review customer requests, confirm delivery window and update order progress.</p><div className="custom-orders-list admin-custom-orders">{customOrders.length ? customOrders.map(item=><article className="custom-order-card" key={item.id}><div className="custom-order-card-top"><div><strong>{item.guildName}</strong><small>Level {item.level} · {item.server} · {item.id}</small><small>{item.customerEmail || item.userId} · {item.contact}</small></div><StatusPill>{item.status}</StatusPill></div><div className="custom-admin-actions">{item.status==='pending' && <button className="primary-btn" onClick={()=>updateCustomOrderStatus(item.id,'confirmed')}>Confirm order · start 72h</button>}{item.status==='confirmed' && <button className="outline-btn" onClick={()=>updateCustomOrderStatus(item.id,'in_progress')}>Mark in production</button>}{item.status!=='delivered' && item.status!=='cancelled' && <button className="outline-btn" onClick={()=>updateCustomOrderStatus(item.id,'delivered')}>Mark delivered</button>}{item.status!=='delivered' && item.status!=='cancelled' && <button className="text-link" onClick={()=>updateCustomOrderStatus(item.id,'cancelled')}>Cancel order</button>}</div></article>) : <div className="ticket-empty"><Package size={22}/><span>No custom guild orders yet.</span></div>}</div></> :
         active === 'Support' ? <><div className="eyebrow">CUSTOMER CARE</div><h2>WE'VE GOT <span className="gradient-text">YOU.</span></h2><p className="section-intro">Get help with a listing, order status, transfer review or a dispute.</p><div className="support-tabs"><button className={supportTab==='faq'?'selected':''} onClick={()=>setSupportTab('faq')}><CircleHelp size={16}/> FAQs</button><button className={supportTab==='steps'?'selected':''} onClick={()=>setSupportTab('steps')}><Truck size={16}/> Transfer steps</button><button className={supportTab==='tickets'?'selected':''} onClick={()=>setSupportTab('tickets')}><Ticket size={16}/> My tickets</button></div>{supportTab==='faq' ? <div className="faq-list"><details open><summary>Is guild transfer instant?</summary><p>No. The in-game transfer must be completed by an authorised person and may depend on game rules and eligibility.</p></details><details><summary>When is an order marked complete?</summary><p>After the seller records completion and the buyer confirms receipt, subject to dispute and refund policies.</p></details><details><summary>Can I cancel a request?</summary><p>Cancellation and refund eligibility must be reviewed against the published terms and payment status.</p></details><details><summary>Does this site collect my game password?</summary><p>The intended design does not ask customers to share their game password. Never share passwords or one-time codes.</p></details></div> : supportTab==='steps' ? <div className="order-panel"><TransferTimeline current={2}/><p className="disclaimer">The actual transfer is a human-verified in-game action, not an automated game API operation.</p></div> : <div className="ticket-workspace"><form className="ticket-form" onSubmit={submitSupportTicket}><div className="ticket-form-heading"><strong>CREATE A SUPPORT TICKET</strong><small>Tell us what happened. Never include passwords or OTPs.</small></div><label>Issue type<input required maxLength="120" value={ticketForm.subject} onChange={e=>setTicketForm({...ticketForm,subject:e.target.value})} placeholder="e.g. Order status, listing issue"/></label><label>Order reference (optional)<input maxLength="80" value={ticketForm.orderId} onChange={e=>setTicketForm({...ticketForm,orderId:e.target.value})} placeholder="GV-1234567"/></label><label>Describe your issue<textarea required minLength="10" maxLength="3000" rows="4" value={ticketForm.message} onChange={e=>setTicketForm({...ticketForm,message:e.target.value})} placeholder="Explain how we can help (10–3000 characters)"/></label><button className="primary-btn" disabled={ticketSaving}>{ticketSaving?'Submitting…':'Submit ticket'} <ArrowUpRight size={16}/></button></form><div className="ticket-list"><div className="ticket-list-heading"><strong>YOUR TICKETS</strong><small>{supportTickets.length} saved</small></div>{supportTickets.length ? supportTickets.map(ticket=><article className="ticket-card" key={ticket.id}><div className="ticket-card-top"><strong>{ticket.subject}</strong><span className={ticket.source==='cloud'?'ticket-cloud':'ticket-local'}>{ticket.source==='cloud'?'SUBMITTED':'DEVICE ONLY'}</span></div><p>{ticket.message}</p><div className="ticket-card-meta"><span>{ticket.id}</span><span>{ticket.status==='open'?'Open':'Updated'}</span></div></article>) : <div className="ticket-empty"><Ticket size={22}/><span>No support tickets yet.</span></div>}</div><p className="ticket-disclaimer">{ticketStorageMode==='cloud'?'Cloud ticket connection available for this account.':'Local preview: tickets stay on this device until Firestore access is enabled.'} Cloud tickets require sign-in and published Firestore rules.</p></div>}<div className="support-contact"><Headset/><div><strong>Still need help?</strong><span>Use the contact form and include your order reference.</span></div><button className="text-link" onClick={() => go('Contact')}>Contact us <ArrowRight size={15}/></button></div></> :
         active === 'About' ? <><div className="eyebrow">WHO WE ARE</div><h2>BUILT FOR THE <span className="gradient-text">COMMUNITY.</span></h2><p className="section-intro">GuildVerse is a marketplace concept for discovering guild listings and following a transparent, human-verified transfer process. It is an independent community project and is not affiliated with Garena.</p><div className="about-cards"><div><Swords/><h3>Discover</h3><p>Explore guild listings with clear stats and highlights.</p></div><div><ShieldCheck/><h3>Review</h3><p>Check ownership, availability and eligibility before payment.</p></div><div><MessageCircle/><h3>Confirm</h3><p>Keep seller and buyer confirmations recorded against an order.</p></div></div></> :
         <><div className="eyebrow">WE'RE HERE TO HELP</div><h2>LET'S <span className="gradient-text">TALK.</span></h2><p className="section-intro">Have a question about a listing or an existing order? Send an enquiry.</p><form className="contact-form" onSubmit={sendContact}><label>Your name<input required value={form.name} onChange={e => setForm({...form,name:e.target.value})} placeholder="Enter your name"/></label><label>Email or WhatsApp<input required value={form.contact} onChange={e => setForm({...form,contact:e.target.value})} placeholder="How can we reach you?"/></label><label>Message<textarea required rows="5" value={form.message} onChange={e => setForm({...form,message:e.target.value})} placeholder="Include your order reference if relevant..."/></label><button className="primary-btn">Send enquiry <ArrowUpRight size={16}/></button><small className="disclaimer">Form preview only. Connect a backend before collecting customer enquiries.</small></form></>}
