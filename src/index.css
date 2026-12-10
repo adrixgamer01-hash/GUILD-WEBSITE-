@@ -370,3 +370,16 @@
 .wallet-status.pending{color:#e6b85c}
 .wallet-empty{padding:18px 0;color:var(--muted);font-size:11px}
 @media(max-width:620px){.wallet-amount-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.wallet-method-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.wallet-deposit-panel,.wallet-history-panel{padding:15px}}
+
+
+/* Cloudinary-hosted wallet QR management */
+.wallet-qr-preview{display:flex;flex-direction:column;align-items:center;gap:10px;margin:18px 0;padding:18px;border:1px solid #9b72ff55;border-radius:10px;background:#ffffff06;text-align:center}
+.wallet-qr-preview strong{font-size:11px;letter-spacing:1.2px}
+.wallet-qr-preview img{width:min(100%,260px);aspect-ratio:1;object-fit:contain;padding:8px;border-radius:8px;background:#fff}
+.wallet-qr-preview small,.wallet-qr-admin-card small{font-size:9px;color:var(--muted);line-height:1.5}
+.wallet-qr-admin-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.wallet-qr-admin-card{display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:14px;border:1px solid var(--line);border-radius:9px;background:#ffffff05;min-width:0}
+.wallet-qr-admin-card>strong{font-size:12px}
+.wallet-qr-admin-card img{width:100%;max-width:180px;aspect-ratio:1;object-fit:contain;background:#fff;border-radius:7px;padding:5px}
+.wallet-qr-admin-card label{cursor:pointer;text-align:center}
+@media(max-width:620px){.wallet-qr-admin-grid{grid-template-columns:1fr}.wallet-qr-admin-card{align-items:center}.wallet-qr-admin-card img{max-width:220px}}

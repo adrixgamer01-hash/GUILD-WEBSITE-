@@ -95,6 +95,12 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Admin-managed payment QR images are public to display; only admins can change them.
+    match /payment_qrs/{qrId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+
     // Wallet preview ledger. Real payments are not enabled.
     match /wallets/{userId} {
       allow read: if isAdmin() || (signedIn() && request.auth.uid == userId);
