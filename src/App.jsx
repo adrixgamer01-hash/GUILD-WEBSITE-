@@ -229,7 +229,7 @@ export default function App() {
       setNotice('Guild name must be between 3 and 24 characters.')
       return
     }
-    if (!/^\\+?[0-9\\s-]{7,18}$/.test(contact)) {
+    if (!/^\+?[0-9\s-]{7,18}$/.test(contact)) {
       setNotice('Enter a valid contact number, including country code if needed.')
       return
     }
