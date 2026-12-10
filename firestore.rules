@@ -10,6 +10,12 @@ service cloud.firestore {
       allow create, update, delete: if isAdmin();
     }
 
+    // Public Glory Store packages are readable when published; only admins can manage them.
+    match /store_packages/{packageId} {
+      allow read: if isAdmin() || resource.data.status == 'published';
+      allow create, update, delete: if isAdmin();
+    }
+
     // Inventory is private operational data.
     match /guild_stock/{stockId} {
       allow read, write: if isAdmin();
