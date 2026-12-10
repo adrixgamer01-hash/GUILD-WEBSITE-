@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
-import { addDoc, collection, doc, getDoc, getDocs, query, runTransaction, serverTimestamp, where } from 'firebase/firestore'
-import { db } from './firebase'
+import { addDoc, collection, doc, getDoc, getDocs, query, runTransaction, serverTimestamp, setDoc, where } from 'firebase/firestore'
+import { auth, db } from './firebase'
 import { ArrowDownToLine, CheckCircle2, Clock3, Wallet as WalletIcon } from 'lucide-react'
 
 const presets = [50, 100, 200, 300, 500, 1000]
@@ -24,13 +24,17 @@ export default function WalletPage({ user, isAdmin, onNotice }) {
   const [saving, setSaving] = useState(false)
   const [loading, setLoading] = useState(true)
   const [reviewing, setReviewing] = useState('')
+  const [paymentQrs, setPaymentQrs] = useState([])
+  const [qrUploading, setQrUploading] = useState('')
 
   async function refresh() {
     if (!user || !db) return
-    const [walletSnap, ownSnap] = await Promise.all([
+    const [walletSnap, ownSnap, qrSnap] = await Promise.all([
       getDoc(doc(db, 'wallets', user.uid)),
-      getDocs(query(collection(db, 'wallet_deposits'), where('userId', '==', user.uid)))
+      getDocs(query(collection(db, 'wallet_deposits'), where('userId', '==', user.uid))),
+      getDocs(collection(db, 'payment_qrs'))
     ])
+    setPaymentQrs(qrSnap.docs.map(d => ({ id: d.id, ...d.data() })))
     setBalance(Number(walletSnap.exists() ? walletSnap.data().balance : 0))
     setHistory(ownSnap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a,b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0)))
     if (isAdmin) {
@@ -51,6 +55,45 @@ export default function WalletPage({ user, isAdmin, onNotice }) {
 
   const selectedAmount = Number(amount === 'custom' ? custom : amount)
   const validAmount = Number.isInteger(selectedAmount) && selectedAmount >= 50 && selectedAmount <= 50000
+
+  async function uploadPaymentQr(item, file) {
+    if (!isAdmin || !user || !file) return
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024) {
+      onNotice?.('QR image JPG/PNG/WebP honi chahiye aur 5 MB se chhoti.')
+      return
+    }
+    setQrUploading(item.id)
+    try {
+      const token = await auth.currentUser?.getIdToken()
+      if (!token) throw new Error('Please sign in again.')
+      const signed = await fetch('/api/cloudinary-signature', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ folder: 'payment-qrs' })
+      })
+      const signature = await signed.json()
+      if (!signed.ok) throw new Error(signature.error || 'Secure upload could not be prepared.')
+      const data = new FormData()
+      data.append('file', file)
+      data.append('api_key', signature.apiKey)
+      data.append('timestamp', String(signature.timestamp))
+      data.append('folder', signature.folder)
+      data.append('public_id', signature.publicId)
+      data.append('signature', signature.signature)
+      const uploadedResponse = await fetch(`https://api.cloudinary.com/v1_1/${signature.cloudName}/image/upload`, { method: 'POST', body: data })
+      const uploaded = await uploadedResponse.json()
+      if (!uploadedResponse.ok || !uploaded.secure_url) throw new Error(uploaded.error?.message || 'Cloudinary upload failed.')
+      const record = { name: item.label, imageUrl: uploaded.secure_url, publicId: uploaded.public_id, updatedAt: serverTimestamp(), updatedBy: user.uid }
+      await setDoc(doc(db, 'payment_qrs', item.id), record, { merge: true })
+      await refresh()
+      onNotice?.(`${item.label} QR uploaded successfully.`)
+    } catch (error) {
+      console.warn('Payment QR upload failed:', error)
+      onNotice?.(`QR upload failed: ${error.message || 'Please try again.'}`)
+    } finally {
+      setQrUploading('')
+    }
+  }
 
   async function requestDeposit(event) {
     event.preventDefault()
@@ -114,7 +157,9 @@ export default function WalletPage({ user, isAdmin, onNotice }) {
         {amount === 'custom' && <label className="wallet-custom-label">CUSTOM AMOUNT (₹)<input type="number" min="50" max="50000" step="1" value={custom} onChange={e => setCustom(e.target.value)} placeholder="Enter amount"/></label>}
         <div className="wallet-method-heading">CHOOSE PAYMENT APP</div>
         <div className="wallet-method-grid">{methods.map(item => <button type="button" key={item.id} className={'wallet-method-option '+(method===item.id?'selected':'')} onClick={() => setMethod(item.id)}><span className={'wallet-method-icon '+item.id.toLowerCase().replaceAll(' ','')}>{item.logo}</span><span><strong>{item.label}</strong><small>Manual review request</small></span></button>)}</div>
-        <div className="wallet-preview-warning"><Clock3 size={16}/><span>Preview only: this form does not open a payment gateway or collect money. Submit a request only after an authorised payment process is announced.</span></div>
+        {method && paymentQrs.find(q => q.id === method.replaceAll(' ', '-').toLowerCase())?.imageUrl && <div className="wallet-qr-preview"><strong>SCAN THIS {method.toUpperCase()} QR</strong><img src={paymentQrs.find(q => q.id === method.replaceAll(' ', '-').toLowerCase()).imageUrl} alt={`${method} payment QR`}/><small>Verify the recipient name and amount before making any payment.</small></div>}
+        {method && !paymentQrs.find(q => q.id === method.replaceAll(' ', '-').toLowerCase())?.imageUrl && <p className="wallet-empty">Is payment app ka QR abhi admin ne upload nahi kiya hai.</p>}
+        <div className="wallet-preview-warning"><Clock3 size={16}/><span>Preview/manual review only: QR dikh sakta hai, lekin website payment automatically verify nahi karti. Payment karne se pehle recipient details verify karein.</span></div>
         <button className="primary-btn" type="submit" disabled={saving || !validAmount || !method}>{saving ? 'Submitting…' : 'Submit deposit request'}</button>
       </form>
     </div>
@@ -123,10 +168,23 @@ export default function WalletPage({ user, isAdmin, onNotice }) {
       {orderedHistory.length ? orderedHistory.map(item => <div className="wallet-deposit-row" key={item.id}><div><strong>{money(item.amount)} · {item.method}</strong><small>{item.id}</small></div><span className={'wallet-status '+(item.status==='Approved'?'approved':'pending')}>{item.status || 'Pending'}</span></div>) : <p className="wallet-empty">Abhi koi deposit request nahi hai.</p>}
     </div>
     {isAdmin && <div className="wallet-history-panel">
+      <div className="wallet-panel-heading"><strong>ADMIN · MANAGE PAYMENT QR CODES</strong><small>5 payment options</small></div>
+      <div className="wallet-qr-admin-grid">{methods.filter(item => item.id !== 'FamPay' && item.id !== 'UPI').map(item => {
+        const qrId = item.id.replaceAll(' ', '-').toLowerCase()
+        const saved = paymentQrs.find(q => q.id === qrId)
+        return <div className="wallet-qr-admin-card" key={item.id}>
+          <strong>{item.label}</strong>
+          {saved?.imageUrl && <img src={saved.imageUrl} alt={`${item.label} QR preview`}/>}
+          <label className="outline-btn">{qrUploading === qrId ? 'Uploading…' : saved?.imageUrl ? 'Replace QR image' : 'Upload QR image'}<input type="file" accept="image/png,image/jpeg,image/webp" disabled={qrUploading === qrId} onChange={event => { const file = event.target.files?.[0]; if (file) uploadPaymentQr({ id: qrId, label: item.label }, file); event.target.value = '' }} hidden/></label>
+          <small>JPG / PNG / WebP · max 5 MB</small>
+        </div>
+      })}</div>
+    </div>}
+    {isAdmin && <div className="wallet-history-panel">
       <div className="wallet-panel-heading"><strong>ADMIN · PENDING DEPOSITS</strong><small>{adminDeposits.length} pending</small></div>
       {adminDeposits.map(item => <div className="wallet-deposit-row" key={item.id}><div><strong>{money(item.amount)} · {item.method}</strong><small>User: {item.userId}</small></div><button className="outline-btn" disabled={reviewing===item.id} onClick={() => approve(item)}>{reviewing===item.id?'Approving…':'Approve preview credit'}</button></div>)}
       {!adminDeposits.length && <p className="wallet-empty">No pending requests.</p>}
     </div>}
-    <p className="disclaimer">Wallet is currently a preview ledger only. No real-money payment, refund or cash withdrawal is enabled.</p>
+    <p className="disclaimer">QR images are hosted on Cloudinary. Payment confirmation is still manual; no payment gateway, automatic verification, refund or cash withdrawal is enabled.</p>
   </div>
 }
