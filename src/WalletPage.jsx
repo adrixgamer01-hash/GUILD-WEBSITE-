@@ -14,7 +14,7 @@ const methods = [
 ]
 const money = value => '₹' + Number(value || 0).toLocaleString('en-IN')
 
-export default function WalletPage({ user, isAdmin, onNotice, adminOnly = false }) {
+export default function WalletPage({ user, isAdmin, onNotice, adminOnly = false, paymentOnly = false }) {
   const [balance, setBalance] = useState(0)
   const [history, setHistory] = useState([])
   const [adminDeposits, setAdminDeposits] = useState([])
@@ -181,6 +181,17 @@ export default function WalletPage({ user, isAdmin, onNotice, adminOnly = false 
   }
 
   const orderedHistory = useMemo(() => history, [history])
+  if (paymentOnly && isAdmin) return <div className="wallet-page">
+    <div className="wallet-history-panel">
+      <div className="wallet-panel-heading"><strong>WALLET DEPOSIT APPROVALS</strong><small>{adminDeposits.length} pending</small></div>
+      {adminDeposits.map(item => <div className="wallet-deposit-row" key={item.id}>
+        <div><strong>{money(item.amount)} · {item.method}</strong><small>Customer: {item.customerEmail || item.userId}</small><small>User ID: {item.userId}</small><small>UTR / Transaction ID: {item.utr || 'Not provided'}</small><small>Request ID: {item.id}</small></div>
+        <div className="custom-admin-actions"><button className="primary-btn" disabled={reviewing===item.id} onClick={() => approve(item)}>Approve</button><button className="outline-btn" disabled={reviewing===item.id} onClick={() => rejectDeposit(item)}>Reject</button></div>
+      </div>)}
+      {!adminDeposits.length && <p className="wallet-empty">No pending wallet deposits.</p>}
+    </div>
+  </div>
+
   if (adminOnly && isAdmin) return <div className="wallet-page">
     <div className="eyebrow">PAYMENT SETTINGS</div>
     <h2>MANAGE <span className="gradient-text">QR CODES</span></h2>
