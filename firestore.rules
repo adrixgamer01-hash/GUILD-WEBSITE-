@@ -106,6 +106,30 @@ service cloud.firestore {
       allow read: if isAdmin() || (signedIn() && request.auth.uid == userId);
       allow create, update, delete: if isAdmin();
     }
+    // Manual payment submissions for Guild / Glory Store order requests.
+    match /payment_submissions/{paymentId} {
+      allow create: if signedIn()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.customerEmail == request.auth.token.email
+        && request.resource.data.orderId is string
+        && request.resource.data.item is string
+        && request.resource.data.amount is number
+        && request.resource.data.amount > 0
+        && request.resource.data.method in ['UPI', 'Google Pay', 'PhonePe', 'Paytm', 'BHIM', 'Other']
+        && request.resource.data.utr is string
+        && request.resource.data.utr.size() >= 6
+        && request.resource.data.utr.size() <= 40
+        && request.resource.data.status == 'Pending'
+        && request.resource.data.keys().hasOnly(['userId', 'customerEmail', 'customerName', 'orderId', 'item', 'amount', 'method', 'utr', 'status', 'createdAt'])
+        && request.resource.data.createdAt == request.time;
+      allow read: if isAdmin() || (signedIn() && resource.data.userId == request.auth.uid);
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reviewedAt', 'reviewedBy'])
+        && request.resource.data.status in ['Approved', 'Rejected']
+        && request.resource.data.reviewedBy == request.auth.uid;
+      allow delete: if isAdmin();
+    }
+
     match /wallet_deposits/{depositId} {
       allow create: if signedIn()
         && request.resource.data.userId == request.auth.uid
@@ -115,12 +139,15 @@ service cloud.firestore {
         && request.resource.data.method in ['Google Pay', 'PhonePe', 'Paytm', 'BHIM', 'FamPay', 'UPI']
         && request.resource.data.status == 'Pending'
         && request.resource.data.mode == 'preview_manual_review'
-        && request.resource.data.keys().hasOnly(['userId', 'amount', 'method', 'status', 'mode', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['userId', 'customerEmail', 'amount', 'method', 'utr', 'status', 'mode', 'createdAt'])
+        && request.resource.data.utr is string
+        && request.resource.data.utr.size() >= 6
+        && request.resource.data.utr.size() <= 40
         && request.resource.data.createdAt == request.time;
       allow read: if isAdmin() || (signedIn() && resource.data.userId == request.auth.uid);
       allow update: if isAdmin()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reviewedAt', 'reviewedBy'])
-        && request.resource.data.status == 'Approved'
+        && request.resource.data.status in ['Approved', 'Rejected']
         && request.resource.data.reviewedBy == request.auth.uid;
       allow delete: if isAdmin();
     }
