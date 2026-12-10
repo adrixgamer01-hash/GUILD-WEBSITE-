@@ -321,3 +321,19 @@
 
 /* Guild image upload preview in admin */
 .guild-image-preview{display:block;width:min(100%,260px);max-height:180px;object-fit:cover;border:1px solid var(--line);border-radius:10px;margin-top:8px}.admin-form-grid label small{color:var(--muted);font-size:9px;line-height:1.5}
+
+
+/* Admin guild image preview: show the complete square image without cropping */
+.guild-image-preview{
+  display:block;
+  width: min(100%, 260px);
+  aspect-ratio: 1 / 1;
+  height: auto;
+  max-height: none;
+  object-fit: contain;
+  object-position: center;
+  background: #080912;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  margin-top: 10px;
+}
