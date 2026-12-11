@@ -424,6 +424,7 @@
     display: flex;
     align-items: center;
     justify-content: flex-start;
+    gap: 9px;
     text-align: left;
     border: 1px solid rgba(255, 255, 255, .09);
     border-radius: 9px;
@@ -505,6 +506,7 @@
     min-height: 42px;
     padding: 10px 12px;
     justify-content: flex-start;
+    gap: 9px;
     text-align: left;
     border: 1px solid rgba(255,255,255,.09);
     border-radius: 8px;
@@ -513,4 +515,20 @@
   .topbar .nav-item.active:after { display: none; }
   .topbar .top-actions { display: flex; align-items: center; gap: 8px; }
   .topbar .menu-btn { display: block; }
+}
+
+
+/* Left-aligned icons inside every navigation grid item */
+.topbar .nav-item-icon {
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
+  color: #b69aff;
+}
+.topbar .nav-item.active .nav-item-icon,
+.topbar .nav-item:hover .nav-item-icon {
+  color: #e4d9ff;
+}
+.topbar .nav-item span {
+  min-width: 0;
 }
