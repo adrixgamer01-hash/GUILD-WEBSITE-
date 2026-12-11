@@ -689,6 +689,17 @@ export default function App() {
   async function submitLogin(e) {
     e.preventDefault()
     if (!firebaseConfigured) { setNotice('Firebase setup pending: add the VITE_FIREBASE_* values in Vercel, then redeploy.'); return }
+    // Unlock audio directly from the user's submit tap so mobile browsers can play it after auth succeeds.
+    let loginAudioContext = null
+    try {
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext
+      if (AudioContextClass) {
+        loginAudioContext = new AudioContextClass()
+        await loginAudioContext.resume()
+      }
+    } catch (audioError) {
+      console.info('Login sound unavailable in this browser:', audioError)
+    }
     try {
       const credential = loginMode === 'signup'
         ? await createUserWithEmailAndPassword(auth, login.email.trim(), login.password)
@@ -697,6 +708,31 @@ export default function App() {
       setSignedInUser({ uid: credential.user.uid, email: credential.user.email || '', displayName: credential.user.displayName || '' })
       setProfileOpen(false); setNotice(loginMode === 'signup' ? 'Account created successfully.' : 'You are signed in.')
       setLoginOpen(false); setLogin({ email: '', password: '' }); setLoginMode('signin')
+      if (loginMode === 'signin' && loginAudioContext?.state === 'running') {
+        try {
+          const now = loginAudioContext.currentTime
+          const oscillator = loginAudioContext.createOscillator()
+          const gain = loginAudioContext.createGain()
+          oscillator.type = 'triangle'
+          oscillator.frequency.setValueAtTime(620, now)
+          oscillator.frequency.exponentialRampToValueAtTime(185, now + 0.22)
+          oscillator.frequency.exponentialRampToValueAtTime(420, now + 0.38)
+          oscillator.frequency.exponentialRampToValueAtTime(260, now + 0.58)
+          gain.gain.setValueAtTime(0.0001, now)
+          gain.gain.exponentialRampToValueAtTime(0.18, now + 0.025)
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.62)
+          oscillator.connect(gain)
+          gain.connect(loginAudioContext.destination)
+          oscillator.start(now)
+          oscillator.stop(now + 0.64)
+          oscillator.onended = () => loginAudioContext.close().catch(() => {})
+        } catch (audioError) {
+          console.info('Could not play login sound:', audioError)
+          loginAudioContext.close().catch(() => {})
+        }
+      } else if (loginAudioContext) {
+        loginAudioContext.close().catch(() => {})
+      }
     } catch (error) {
       const messages = { 'auth/invalid-credential': 'Email or password is incorrect.', 'auth/email-already-in-use': 'This email already has an account. Sign in instead.', 'auth/weak-password': 'Use a password with at least 6 characters.', 'auth/invalid-email': 'Enter a valid email address.', 'auth/too-many-requests': 'Too many attempts. Try again later.' }
       setNotice(messages[error.code] || error.message || 'Authentication failed. Please try again.')
