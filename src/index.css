@@ -917,3 +917,67 @@ input, select, textarea { min-width: 0; }
   }
   .topbar > .nav-links { grid-column: 1 / -1; }
 }
+
+
+/* Guild catalogue: two cards per row and uncropped uploaded artwork */
+.guild-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 16px;
+}
+.guild-card { min-width: 0; }
+.card-art.has-uploaded-image {
+  height: auto;
+  aspect-ratio: 1 / 1;
+  min-height: 150px;
+  background: #10101d;
+  isolation: isolate;
+}
+.card-art.has-uploaded-image::before { display: none; }
+.card-uploaded-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 150px;
+  object-fit: contain;
+  object-position: center;
+  background: #10101d;
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+.card-art.has-uploaded-image .card-level {
+  z-index: 2;
+  background: rgba(12, 10, 24, .82);
+}
+.card-art.has-uploaded-image .card-type,
+.card-art.has-uploaded-image .card-crest,
+.card-art.has-uploaded-image .card-orbit {
+  display: none !important;
+}
+.card-art:not(.has-uploaded-image) { min-height: 155px; }
+
+@media (max-width: 620px) {
+  .guild-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px;
+  }
+  .guild-card { border-radius: 10px; }
+  .card-art { height: 145px; min-height: 145px; }
+  .card-art.has-uploaded-image {
+    height: auto;
+    min-height: 0;
+    aspect-ratio: 1 / 1;
+  }
+  .card-uploaded-image { min-height: 0; }
+  .card-body { padding: 10px; }
+  .card-title h3 { font-size: clamp(15px, 4vw, 19px); overflow-wrap: anywhere; }
+  .card-stats { gap: 12px; margin: 10px 0; padding-bottom: 9px; }
+  .card-stats small { font-size: 6px; letter-spacing: .7px; }
+  .card-stats b { font-size: 11px; }
+  .card-footer { gap: 5px; flex-wrap: wrap; }
+  .card-footer strong { font-size: 14px; }
+  .card-footer span { font-size: 8px; }
+}
+@media (min-width: 621px) and (max-width: 1100px) {
+  .guild-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+}
