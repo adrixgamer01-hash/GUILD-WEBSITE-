@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import WalletPage from './WalletPage'
 import { auth, db, firebaseConfigured } from './firebase'
 import { addDoc, collection, deleteDoc, doc, getDoc, getDocs, query, serverTimestamp, setDoc, updateDoc, where } from 'firebase/firestore'
@@ -90,6 +90,7 @@ export default function App() {
   const [customGuildForm, setCustomGuildForm] = useState({ guildName: '', level: '1', server: 'India', contact: '' })
   const [customOrders, setCustomOrders] = useState([])
   const [customOrderSaving, setCustomOrderSaving] = useState(false)
+  const loginSoundRef = useRef({ context: null, bufferPromise: null })
 
   useEffect(() => { gsap.fromTo('.hero-copy > *', { y: 24, opacity: 0 }, { y: 0, opacity: 1, duration: 0.8, stagger: 0.12, ease: 'power3.out' }) }, [active])
 
@@ -645,51 +646,49 @@ export default function App() {
   }
 
   function sendContact(e) { e.preventDefault(); setNotice('Enquiry preview submitted. Connect a secure backend to receive real messages.'); setForm({ name: '', contact: '', message: '' }) }
-  async function submitLogin(e) {
-    e.preventDefault()
-    if (!firebaseConfigured) { setNotice('Firebase setup pending: add the VITE_FIREBASE_* values in Vercel, then redeploy.'); return }
-
-    // Unlock iOS Safari audio synchronously from the user's tap. Keep a tiny,
-    // effectively inaudible signal alive while Firebase completes authentication.
-    let audioContext = null
-    let unlockOscillator = null
-    let unlockGain = null
-    let soundBuffer = null
-    let fallbackAudio = null
+  function prepareLoginSound() {
+    const current = loginSoundRef.current
+    if (current.bufferPromise) {
+      if (current.context?.state === 'suspended') current.context.resume().catch(() => {})
+      return current.bufferPromise
+    }
     try {
       const AudioContextClass = window.AudioContext || window.webkitAudioContext
-      if (AudioContextClass) {
-        audioContext = new AudioContextClass()
-        unlockGain = audioContext.createGain()
-        unlockGain.gain.value = 0.00001
-        unlockOscillator = audioContext.createOscillator()
-        unlockOscillator.frequency.value = 440
-        unlockOscillator.connect(unlockGain)
-        unlockGain.connect(audioContext.destination)
-        unlockOscillator.start()
-        const resumePromise = audioContext.resume()
-        const response = await fetch('/wilhelm_scream_login.mp3.b64?v=3', { cache: 'no-store' })
+      if (!AudioContextClass) return Promise.reject(new Error('Web Audio is unavailable'))
+      const context = new AudioContextClass()
+      current.context = context
+      // This call happens directly inside the user's tap, before Firebase awaits.
+      const resumePromise = context.resume()
+      current.bufferPromise = (async () => {
+        const response = await fetch('/wilhelm_scream_login.mp3.b64?v=4', { cache: 'no-store' })
         if (!response.ok) throw new Error('Login sound file could not be loaded.')
         const encoded = (await response.text()).trim()
         const binary = atob(encoded)
         const bytes = new Uint8Array(binary.length)
         for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i)
-        soundBuffer = await audioContext.decodeAudioData(bytes.buffer)
+        const buffer = await context.decodeAudioData(bytes.buffer)
         await resumePromise
-      } else {
-        const response = await fetch('/wilhelm_scream_login.mp3.b64?v=3', { cache: 'no-store' })
-        if (!response.ok) throw new Error('Login sound file could not be loaded.')
-        const encoded = (await response.text()).trim()
-        fallbackAudio = new Audio('data:audio/mpeg;base64,' + encoded)
-        fallbackAudio.preload = 'auto'
-      }
-    } catch (audioError) {
-      console.warn('Login sound preparation failed:', audioError)
-      if (unlockOscillator) { try { unlockOscillator.stop() } catch {} }
-      if (audioContext) audioContext.close().catch(() => {})
-      audioContext = null
-      soundBuffer = null
+        return buffer
+      })()
+      current.bufferPromise.catch(error => {
+        console.warn('Login sound preparation failed:', error)
+        try { context.close() } catch {}
+        loginSoundRef.current = { context: null, bufferPromise: null }
+      })
+      return current.bufferPromise
+    } catch (error) {
+      console.warn('Login sound could not be initialized:', error)
+      return Promise.reject(error)
     }
+  }
+
+  async function submitLogin(e) {
+    e.preventDefault()
+    if (!firebaseConfigured) { setNotice('Firebase setup pending: add the VITE_FIREBASE_* values in Vercel, then redeploy.'); return }
+
+    // Start/unlock audio synchronously in the submit tap. Do not await the
+    // network or Firebase before creating/resuming AudioContext on iOS Safari.
+    const soundPromise = prepareLoginSound()
 
     try {
       const credential = loginMode === 'signup'
@@ -703,34 +702,30 @@ export default function App() {
       setLogin({ email: '', password: '' })
       setLoginMode('signin')
 
-      // Play only after Firebase confirms either sign-in OR account creation.
-      if (audioContext && soundBuffer) {
-        try {
-          if (audioContext.state !== 'running') await audioContext.resume()
-          if (unlockOscillator) { try { unlockOscillator.stop() } catch {} }
-          const source = audioContext.createBufferSource()
-          const output = audioContext.createGain()
-          output.gain.value = 1
-          source.buffer = soundBuffer
-          source.connect(output)
-          output.connect(audioContext.destination)
-          source.onended = () => audioContext.close().catch(() => {})
-          source.start(0)
-        } catch (audioError) {
-          console.warn('Login sound playback failed:', audioError)
-          if (audioContext) audioContext.close().catch(() => {})
+      // Play after successful sign-in OR signup, using the context unlocked
+      // synchronously by the submit gesture above.
+      try {
+        const buffer = await soundPromise
+        const context = loginSoundRef.current.context
+        if (!context || !buffer) throw new Error('Login sound is not ready.')
+        if (context.state !== 'running') await context.resume()
+        const source = context.createBufferSource()
+        source.buffer = buffer
+        source.connect(context.destination)
+        source.onended = () => {
+          context.close().catch(() => {})
+          if (loginSoundRef.current.context === context) loginSoundRef.current = { context: null, bufferPromise: null }
         }
-      } else if (fallbackAudio) {
-        try {
-          fallbackAudio.currentTime = 0
-          await fallbackAudio.play()
-        } catch (audioError) {
-          console.warn('Login sound playback failed:', audioError)
-        }
+        source.start(0)
+      } catch (audioError) {
+        console.warn('Login sound playback failed:', audioError)
       }
     } catch (error) {
-      if (unlockOscillator) { try { unlockOscillator.stop() } catch {} }
-      if (audioContext) audioContext.close().catch(() => {})
+      const context = loginSoundRef.current.context
+      if (context) {
+        context.close().catch(() => {})
+        loginSoundRef.current = { context: null, bufferPromise: null }
+      }
       const messages = { 'auth/invalid-credential': 'Email or password is incorrect.', 'auth/email-already-in-use': 'This email already has an account. Sign in instead.', 'auth/weak-password': 'Use a password with at least 6 characters.', 'auth/invalid-email': 'Enter a valid email address.', 'auth/too-many-requests': 'Too many attempts. Try again later.' }
       setNotice(messages[error.code] || error.message || 'Authentication failed. Please try again.')
     }
