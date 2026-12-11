@@ -648,18 +648,33 @@ export default function App() {
   async function submitLogin(e) {
     e.preventDefault()
     if (!firebaseConfigured) { setNotice('Firebase setup pending: add the VITE_FIREBASE_* values in Vercel, then redeploy.'); return }
+
+    // Prepare and decode the sound directly from the submit gesture. This is
+    // important on iOS Safari, which can suspend audio started after an auth await.
     let screamContext = null
+    let screamBuffer = null
     if (loginMode !== 'signup') {
       try {
         const AudioContextClass = window.AudioContext || window.webkitAudioContext
         if (AudioContextClass) {
           screamContext = new AudioContextClass()
           await screamContext.resume()
+          const response = await fetch('/wilhelm_scream_login.mp3.b64?v=2', { cache: 'no-store' })
+          if (!response.ok) throw new Error('Login sound file could not be loaded.')
+          const encoded = (await response.text()).trim()
+          const binary = atob(encoded)
+          const bytes = new Uint8Array(binary.length)
+          for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i)
+          screamBuffer = await screamContext.decodeAudioData(bytes.buffer)
         }
       } catch (audioError) {
-        console.warn('Login audio could not be prepared:', audioError)
+        console.warn('Login scream could not be prepared:', audioError)
+        if (screamContext) screamContext.close().catch(() => {})
+        screamContext = null
+        screamBuffer = null
       }
     }
+
     try {
       const credential = loginMode === 'signup'
         ? await createUserWithEmailAndPassword(auth, login.email.trim(), login.password)
@@ -668,18 +683,16 @@ export default function App() {
       setSignedInUser({ uid: credential.user.uid, email: credential.user.email || '', displayName: credential.user.displayName || '' })
       setProfileOpen(false); setNotice(loginMode === 'signup' ? 'Account created successfully.' : 'You are signed in.')
       setLoginOpen(false); setLogin({ email: '', password: '' }); setLoginMode('signin')
-      if (screamContext) {
+
+      if (screamContext && screamBuffer) {
         try {
-          const response = await fetch('/wilhelm_scream_login.mp3.b64', { cache: 'force-cache' })
-          if (!response.ok) throw new Error('Login sound file could not be loaded.')
-          const encoded = (await response.text()).trim()
-          const binary = atob(encoded)
-          const bytes = new Uint8Array(binary.length)
-          for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i)
-          const audioBuffer = await screamContext.decodeAudioData(bytes.buffer)
+          if (screamContext.state !== 'running') await screamContext.resume()
           const source = screamContext.createBufferSource()
-          source.buffer = audioBuffer
-          source.connect(screamContext.destination)
+          const gain = screamContext.createGain()
+          gain.gain.value = 1.0
+          source.buffer = screamBuffer
+          source.connect(gain)
+          gain.connect(screamContext.destination)
           source.onended = () => screamContext.close()
           source.start(0)
         } catch (audioError) {
