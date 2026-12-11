@@ -793,3 +793,40 @@ input, select, textarea { min-width: 0; }
   .detail-grid { gap:24px; }
   .detail-art { height:320px; }
 }
+
+
+/* Header order: hamburger on the left, GuildShop brand on the right (phones) */
+@media (max-width: 620px) {
+  .topbar {
+    display: grid !important;
+    grid-template-columns: 42px minmax(0, 1fr) auto;
+    align-items: center;
+    justify-content: initial;
+    column-gap: 10px;
+  }
+  .topbar > .menu-btn {
+    grid-column: 1;
+    grid-row: 1;
+    justify-self: start;
+    display: grid !important;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+  }
+  .topbar > .brand {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+    text-align: right;
+    flex-direction: row-reverse;
+    min-width: 0;
+  }
+  .topbar > .top-actions {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .topbar > .nav-links {
+    grid-column: 1 / -1;
+  }
+}
