@@ -1055,3 +1055,31 @@ input, select, textarea { min-width: 0; }
   .guild-card .card-footer strong { font-size: 12px; }
   .guild-card .card-footer span { font-size: 7px; }
 }
+
+
+/* Give uploaded guild artwork enough room inside square cards */
+.guild-card .card-art.has-uploaded-image {
+  flex: 0 0 58% !important;
+  height: 58% !important;
+  min-height: 0 !important;
+  width: 100%;
+  overflow: hidden;
+  background: #10101d;
+}
+.guild-card .card-art.has-uploaded-image .card-uploaded-image {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0 !important;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain !important;
+  object-position: center center !important;
+}
+.guild-card .card-body {
+  flex: 1 1 42% !important;
+  min-height: 0;
+  justify-content: space-between;
+}
