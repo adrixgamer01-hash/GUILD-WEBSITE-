@@ -710,24 +710,20 @@ export default function App() {
       setLoginOpen(false); setLogin({ email: '', password: '' }); setLoginMode('signin')
       if (loginMode === 'signin' && loginAudioContext?.state === 'running') {
         try {
-          const now = loginAudioContext.currentTime
-          const oscillator = loginAudioContext.createOscillator()
-          const gain = loginAudioContext.createGain()
-          oscillator.type = 'triangle'
-          oscillator.frequency.setValueAtTime(620, now)
-          oscillator.frequency.exponentialRampToValueAtTime(185, now + 0.22)
-          oscillator.frequency.exponentialRampToValueAtTime(420, now + 0.38)
-          oscillator.frequency.exponentialRampToValueAtTime(260, now + 0.58)
-          gain.gain.setValueAtTime(0.0001, now)
-          gain.gain.exponentialRampToValueAtTime(0.18, now + 0.025)
-          gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.62)
-          oscillator.connect(gain)
-          gain.connect(loginAudioContext.destination)
-          oscillator.start(now)
-          oscillator.stop(now + 0.64)
-          oscillator.onended = () => loginAudioContext.close().catch(() => {})
+          const response = await fetch('/oiii_login_sound.mp3.b64')
+          if (!response.ok) throw new Error('Login sound file could not be loaded.')
+          const encoded = (await response.text()).trim()
+          const binary = atob(encoded)
+          const bytes = new Uint8Array(binary.length)
+          for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index)
+          const audioBuffer = await loginAudioContext.decodeAudioData(bytes.buffer)
+          const sound = loginAudioContext.createBufferSource()
+          sound.buffer = audioBuffer
+          sound.connect(loginAudioContext.destination)
+          sound.onended = () => loginAudioContext.close().catch(() => {})
+          sound.start()
         } catch (audioError) {
-          console.info('Could not play login sound:', audioError)
+          console.info('Could not play uploaded Oiii login sound:', audioError)
           loginAudioContext.close().catch(() => {})
         }
       } else if (loginAudioContext) {
