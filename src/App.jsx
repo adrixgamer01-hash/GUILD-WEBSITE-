@@ -648,29 +648,6 @@ export default function App() {
   async function submitLogin(e) {
     e.preventDefault()
     if (!firebaseConfigured) { setNotice('Firebase setup pending: add the VITE_FIREBASE_* values in Vercel, then redeploy.'); return }
-    // Unlock audio from the submit tap, and preload it while Firebase checks the credentials.
-    let loginAudioContext = null
-    let loginSoundPromise = Promise.resolve(null)
-    try {
-      const AudioContextClass = window.AudioContext || window.webkitAudioContext
-      if (AudioContextClass) {
-        loginAudioContext = new AudioContextClass()
-        await loginAudioContext.resume()
-        loginSoundPromise = fetch('/oiii_login_sound.mp3.b64')
-          .then(response => {
-            if (!response.ok) throw new Error('Login sound file could not be loaded.')
-            return response.text()
-          })
-          .then(encoded => {
-            const binary = atob(encoded.trim())
-            const bytes = new Uint8Array(binary.length)
-            for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index)
-            return loginAudioContext.decodeAudioData(bytes.buffer)
-          })
-      }
-    } catch (audioError) {
-      console.info('Login sound preload unavailable in this browser:', audioError)
-    }
     try {
       const credential = loginMode === 'signup'
         ? await createUserWithEmailAndPassword(auth, login.email.trim(), login.password)
@@ -679,23 +656,6 @@ export default function App() {
       setSignedInUser({ uid: credential.user.uid, email: credential.user.email || '', displayName: credential.user.displayName || '' })
       setProfileOpen(false); setNotice(loginMode === 'signup' ? 'Account created successfully.' : 'You are signed in.')
       setLoginOpen(false); setLogin({ email: '', password: '' }); setLoginMode('signin')
-      if (loginMode === 'signin' && loginAudioContext) {
-        try {
-          const audioBuffer = await loginSoundPromise
-          if (!audioBuffer) throw new Error('Login sound was not preloaded.')
-          if (loginAudioContext.state !== 'running') await loginAudioContext.resume()
-          const sound = loginAudioContext.createBufferSource()
-          sound.buffer = audioBuffer
-          sound.connect(loginAudioContext.destination)
-          sound.onended = () => loginAudioContext.close().catch(() => {})
-          sound.start(0)
-        } catch (audioError) {
-          console.info('Could not play uploaded Oiii login sound:', audioError)
-          loginAudioContext.close().catch(() => {})
-        }
-      } else if (loginAudioContext) {
-        loginAudioContext.close().catch(() => {})
-      }
     } catch (error) {
       const messages = { 'auth/invalid-credential': 'Email or password is incorrect.', 'auth/email-already-in-use': 'This email already has an account. Sign in instead.', 'auth/weak-password': 'Use a password with at least 6 characters.', 'auth/invalid-email': 'Enter a valid email address.', 'auth/too-many-requests': 'Too many attempts. Try again later.' }
       setNotice(messages[error.code] || error.message || 'Authentication failed. Please try again.')
