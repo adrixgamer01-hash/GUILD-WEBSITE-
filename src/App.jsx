@@ -653,13 +653,23 @@ export default function App() {
     // important on iOS Safari, which can suspend audio started after an auth await.
     let screamContext = null
     let screamBuffer = null
+    let unlockOscillator = null
+    let unlockGain = null
     if (loginMode !== 'signup') {
       try {
         const AudioContextClass = window.AudioContext || window.webkitAudioContext
         if (AudioContextClass) {
+          // Start a silent node synchronously from the tap. This unlocks the
+          // iOS audio session before network/auth awaits take place.
           screamContext = new AudioContextClass()
+          unlockGain = screamContext.createGain()
+          unlockGain.gain.value = 0
+          unlockOscillator = screamContext.createOscillator()
+          unlockOscillator.connect(unlockGain)
+          unlockGain.connect(screamContext.destination)
+          unlockOscillator.start()
           await screamContext.resume()
-          const response = await fetch('/wilhelm_scream_login.mp3.b64?v=2', { cache: 'no-store' })
+          const response = await fetch('/wilhelm_scream_login.mp3.b64', { cache: 'no-store' })
           if (!response.ok) throw new Error('Login sound file could not be loaded.')
           const encoded = (await response.text()).trim()
           const binary = atob(encoded)
@@ -669,9 +679,12 @@ export default function App() {
         }
       } catch (audioError) {
         console.warn('Login scream could not be prepared:', audioError)
+        if (unlockOscillator) { try { unlockOscillator.stop() } catch {} }
         if (screamContext) screamContext.close().catch(() => {})
         screamContext = null
         screamBuffer = null
+        unlockOscillator = null
+        unlockGain = null
       }
     }
 
@@ -687,6 +700,7 @@ export default function App() {
       if (screamContext && screamBuffer) {
         try {
           if (screamContext.state !== 'running') await screamContext.resume()
+          if (unlockOscillator) { try { unlockOscillator.stop() } catch {} }
           const source = screamContext.createBufferSource()
           const gain = screamContext.createGain()
           gain.gain.value = 1.0
@@ -697,8 +711,12 @@ export default function App() {
           source.start(0)
         } catch (audioError) {
           console.warn('Login scream playback failed:', audioError)
+          if (unlockOscillator) { try { unlockOscillator.stop() } catch {} }
           screamContext.close().catch(() => {})
         }
+      } else if (screamContext) {
+        if (unlockOscillator) { try { unlockOscillator.stop() } catch {} }
+        screamContext.close().catch(() => {})
       }
     } catch (error) {
       if (screamContext) screamContext.close().catch(() => {})
