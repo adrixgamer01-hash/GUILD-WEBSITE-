@@ -10,7 +10,8 @@ import {
   ArrowRight, ArrowUpRight, BadgeCheck, Bell, Check, ChevronRight, CircleHelp,
   Clock3, Crown, Gem, Headset, LayoutDashboard, Menu, MessageCircle, Package,
   Search, ShieldCheck, ShoppingBag, Sparkles, Swords, Ticket, Truck, UserRound,
-  Wallet, X, Zap, Youtube
+  Wallet, X, Zap, Youtube, House, Users, Receipt, Settings, QrCode, CreditCard,
+  ClipboardList, Info, Mail
 } from 'lucide-react'
 
 const seedGuilds = [
@@ -618,6 +619,15 @@ export default function App() {
   }, [])
   const filtered = useMemo(() => guilds.filter(g => (g.name + g.tag + g.type).toLowerCase().includes(search.toLowerCase())), [search, guilds])
   const nav = ['Home', 'Guilds', 'Custom Guild Order', 'Glory Store', 'My Orders', ...(isAdmin ? ['Admin Dashboard', 'Manage Guilds', 'Store Packages', 'Manage QR Codes', 'Payment Approvals', 'Custom Orders', 'Manage Support', 'Users', 'Orders'] : []), 'Support', 'About', 'Contact']
+  const navIcons = {
+    'Home': House, 'Guilds': Swords, 'Custom Guild Order': ClipboardList,
+    'Glory Store': ShoppingBag, 'My Orders': Package,
+    'Admin Dashboard': LayoutDashboard, 'Manage Guilds': ShieldCheck,
+    'Store Packages': Gem, 'Manage QR Codes': QrCode,
+    'Payment Approvals': CreditCard, 'Custom Orders': Receipt,
+    'Manage Support': Headset, 'Users': Users, 'Orders': ClipboardList,
+    'Support': CircleHelp, 'About': Info, 'Contact': Mail
+  }
 
   function go(item) { setActive(item); setSelected(null); setMobileMenu(false); document.getElementById('content')?.scrollIntoView({ behavior: 'smooth' }) }
   function startOrder(item) {
@@ -707,7 +717,7 @@ export default function App() {
     <div className="ambient ambient-one"/><div className="ambient ambient-two"/>
     <header className="topbar">
       <a className="brand" href="#" onClick={e => {e.preventDefault();go('Home')}}><span className="brand-mark"><Crown size={19}/></span><span>GUILD<span className="brand-accent">SHOP</span><small>FREE FIRE GUILD MARKETPLACE</small></span></a>
-      <nav className={mobileMenu ? 'nav-links open' : 'nav-links'}>{nav.map(n => <button key={n} className={active === n ? 'nav-item active' : 'nav-item'} onClick={() => go(n)}>{n}</button>)}</nav>
+      <nav className={mobileMenu ? 'nav-links open' : 'nav-links'}>{nav.map(n => { const NavIcon = navIcons[n] || CircleHelp; return <button key={n} className={active === n ? 'nav-item active' : 'nav-item'} onClick={() => go(n)}><NavIcon className="nav-item-icon" size={16} aria-hidden="true"/><span>{n}</span></button> })}</nav>
       <div className="top-actions">{signedInUser ? <div className="profile-wrap"><button className="profile-trigger" onClick={() => setProfileOpen(!profileOpen)} aria-label="Open profile menu" aria-expanded={profileOpen}><UserRound size={18}/><span>Profile</span><ChevronRight size={14}/></button>{profileOpen && <div className="profile-dropdown"><div className="profile-heading"><span className="profile-avatar"><UserRound size={21}/></span><div><strong>{signedInUser.displayName || 'My Account'}</strong><small>Firebase account</small></div></div><div className="profile-detail"><small>EMAIL ADDRESS</small><strong>{signedInUser.email}</strong></div><div className="profile-detail"><small>ACCOUNT STATUS</small><strong className="profile-status">Signed in securely</strong></div><button className="profile-menu-item" onClick={() => { setProfileOpen(false); go("My Wallet") }}><Wallet size={15}/> My Wallet <ChevronRight size={14}/></button><button className="profile-menu-item" onClick={() => { setProfileOpen(false); go("My Orders") }}><Package size={15}/> My orders <ChevronRight size={14}/></button><button className="profile-menu-item" onClick={() => { setProfileOpen(false); go("Support") }}><Headset size={15}/> Help & support <ChevronRight size={14}/></button><button className="profile-signout" onClick={signOutPreview}>Sign out</button><small className="profile-footnote">Your sign-in is connected to Firebase. Profile storage activates after Firestore rules are published.</small></div>}</div> : <button className="login-btn" onClick={() => { setLoginMode("signin"); setLoginOpen(true) }}>Sign in <ArrowUpRight size={15}/></button>}<button className="menu-btn" onClick={() => setMobileMenu(!mobileMenu)} aria-label="Toggle menu">{mobileMenu ? <X/> : <Menu/>}</button></div>
     </header>
 
