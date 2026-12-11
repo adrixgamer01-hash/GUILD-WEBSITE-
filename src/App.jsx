@@ -576,47 +576,6 @@ export default function App() {
     }
   }
 
-  // A tiny, premium UI tick generated locally with Web Audio (no external sound file).
-  // Pointer-down keeps playback inside the user's gesture, including on mobile Safari.
-  useEffect(() => {
-    let audioContext
-    const playClick = (event) => {
-      const target = event.target instanceof Element ? event.target : null
-      const control = target?.closest('button, a, .guild-card, summary')
-      if (!control || control.matches(':disabled') || control.getAttribute('aria-disabled') === 'true') return
-      try {
-        const AudioContextClass = window.AudioContext || window.webkitAudioContext
-        if (!AudioContextClass) return
-        audioContext ||= new AudioContextClass()
-        if (audioContext.state === 'suspended') audioContext.resume()
-        const now = audioContext.currentTime
-        // Crisp two-layer sci-fi menu tick, closer to a polished game UI.
-        const makeTone = (type, from, to, peak, duration, delay = 0) => {
-          const oscillator = audioContext.createOscillator()
-          const gain = audioContext.createGain()
-          oscillator.type = type
-          oscillator.frequency.setValueAtTime(from, now + delay)
-          oscillator.frequency.exponentialRampToValueAtTime(to, now + delay + duration)
-          gain.gain.setValueAtTime(0.0001, now + delay)
-          gain.gain.exponentialRampToValueAtTime(peak, now + delay + 0.004)
-          gain.gain.exponentialRampToValueAtTime(0.0001, now + delay + duration)
-          oscillator.connect(gain)
-          gain.connect(audioContext.destination)
-          oscillator.start(now + delay)
-          oscillator.stop(now + delay + duration + 0.01)
-        }
-        makeTone('triangle', 1050, 520, 0.032, 0.075)
-        makeTone('sine', 260, 170, 0.014, 0.095, 0.008)
-      } catch {
-        // Sound is an enhancement; never interrupt navigation if audio is unavailable.
-      }
-    }
-    document.addEventListener('pointerdown', playClick, { passive: true })
-    return () => {
-      document.removeEventListener('pointerdown', playClick)
-      audioContext?.close()
-    }
-  }, [])
   const filtered = useMemo(() => guilds.filter(g => (g.name + g.tag + g.type).toLowerCase().includes(search.toLowerCase())), [search, guilds])
   const nav = ['Home', 'Guilds', 'Custom Guild Order', 'Glory Store', 'My Orders', ...(isAdmin ? ['Admin Dashboard', 'Manage Guilds', 'Store Packages', 'Manage QR Codes', 'Payment Approvals', 'Custom Orders', 'Manage Support', 'Users', 'Orders'] : []), 'Support', 'About', 'Contact']
   const navIcons = {
