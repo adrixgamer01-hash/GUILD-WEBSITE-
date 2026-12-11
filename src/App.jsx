@@ -649,42 +649,47 @@ export default function App() {
     e.preventDefault()
     if (!firebaseConfigured) { setNotice('Firebase setup pending: add the VITE_FIREBASE_* values in Vercel, then redeploy.'); return }
 
-    // Prepare and decode the sound directly from the submit gesture. This is
-    // important on iOS Safari, which can suspend audio started after an auth await.
-    let screamContext = null
-    let screamBuffer = null
+    // Unlock iOS Safari audio synchronously from the user's tap. Keep a tiny,
+    // effectively inaudible signal alive while Firebase completes authentication.
+    let audioContext = null
     let unlockOscillator = null
     let unlockGain = null
+    let soundBuffer = null
+    let fallbackAudio = null
     try {
-        const AudioContextClass = window.AudioContext || window.webkitAudioContext
-        if (AudioContextClass) {
-          // Start a silent node synchronously from the tap. This unlocks the
-          // iOS audio session before network/auth awaits take place.
-          screamContext = new AudioContextClass()
-          unlockGain = screamContext.createGain()
-          unlockGain.gain.value = 0
-          unlockOscillator = screamContext.createOscillator()
-          unlockOscillator.connect(unlockGain)
-          unlockGain.connect(screamContext.destination)
-          unlockOscillator.start()
-          await screamContext.resume()
-          const response = await fetch('/wilhelm_scream_login.mp3.b64', { cache: 'no-store' })
-          if (!response.ok) throw new Error('Login sound file could not be loaded.')
-          const encoded = (await response.text()).trim()
-          const binary = atob(encoded)
-          const bytes = new Uint8Array(binary.length)
-          for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i)
-          screamBuffer = await screamContext.decodeAudioData(bytes.buffer)
-        }
-      } catch (audioError) {
-        console.warn('Login scream could not be prepared:', audioError)
-        if (unlockOscillator) { try { unlockOscillator.stop() } catch {} }
-        if (screamContext) screamContext.close().catch(() => {})
-        screamContext = null
-        screamBuffer = null
-        unlockOscillator = null
-        unlockGain = null
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext
+      if (AudioContextClass) {
+        audioContext = new AudioContextClass()
+        unlockGain = audioContext.createGain()
+        unlockGain.gain.value = 0.00001
+        unlockOscillator = audioContext.createOscillator()
+        unlockOscillator.frequency.value = 440
+        unlockOscillator.connect(unlockGain)
+        unlockGain.connect(audioContext.destination)
+        unlockOscillator.start()
+        const resumePromise = audioContext.resume()
+        const response = await fetch('/wilhelm_scream_login.mp3.b64?v=3', { cache: 'no-store' })
+        if (!response.ok) throw new Error('Login sound file could not be loaded.')
+        const encoded = (await response.text()).trim()
+        const binary = atob(encoded)
+        const bytes = new Uint8Array(binary.length)
+        for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i)
+        soundBuffer = await audioContext.decodeAudioData(bytes.buffer)
+        await resumePromise
+      } else {
+        const response = await fetch('/wilhelm_scream_login.mp3.b64?v=3', { cache: 'no-store' })
+        if (!response.ok) throw new Error('Login sound file could not be loaded.')
+        const encoded = (await response.text()).trim()
+        fallbackAudio = new Audio('data:audio/mpeg;base64,' + encoded)
+        fallbackAudio.preload = 'auto'
       }
+    } catch (audioError) {
+      console.warn('Login sound preparation failed:', audioError)
+      if (unlockOscillator) { try { unlockOscillator.stop() } catch {} }
+      if (audioContext) audioContext.close().catch(() => {})
+      audioContext = null
+      soundBuffer = null
+    }
 
     try {
       const credential = loginMode === 'signup'
@@ -692,32 +697,40 @@ export default function App() {
         : await signInWithEmailAndPassword(auth, login.email.trim(), login.password)
       if (loginMode === 'signup') await updateProfile(credential.user, { displayName: login.email.trim().split('@')[0] })
       setSignedInUser({ uid: credential.user.uid, email: credential.user.email || '', displayName: credential.user.displayName || '' })
-      setProfileOpen(false); setNotice(loginMode === 'signup' ? 'Account created successfully.' : 'You are signed in.')
-      setLoginOpen(false); setLogin({ email: '', password: '' }); setLoginMode('signin')
+      setProfileOpen(false)
+      setNotice(loginMode === 'signup' ? 'Account created successfully.' : 'You are signed in.')
+      setLoginOpen(false)
+      setLogin({ email: '', password: '' })
+      setLoginMode('signin')
 
-      if (screamContext && screamBuffer) {
+      // Play only after Firebase confirms either sign-in OR account creation.
+      if (audioContext && soundBuffer) {
         try {
-          if (screamContext.state !== 'running') await screamContext.resume()
+          if (audioContext.state !== 'running') await audioContext.resume()
           if (unlockOscillator) { try { unlockOscillator.stop() } catch {} }
-          const source = screamContext.createBufferSource()
-          const gain = screamContext.createGain()
-          gain.gain.value = 1.0
-          source.buffer = screamBuffer
-          source.connect(gain)
-          gain.connect(screamContext.destination)
-          source.onended = () => screamContext.close()
+          const source = audioContext.createBufferSource()
+          const output = audioContext.createGain()
+          output.gain.value = 1
+          source.buffer = soundBuffer
+          source.connect(output)
+          output.connect(audioContext.destination)
+          source.onended = () => audioContext.close().catch(() => {})
           source.start(0)
         } catch (audioError) {
-          console.warn('Login scream playback failed:', audioError)
-          if (unlockOscillator) { try { unlockOscillator.stop() } catch {} }
-          screamContext.close().catch(() => {})
+          console.warn('Login sound playback failed:', audioError)
+          if (audioContext) audioContext.close().catch(() => {})
         }
-      } else if (screamContext) {
-        if (unlockOscillator) { try { unlockOscillator.stop() } catch {} }
-        screamContext.close().catch(() => {})
+      } else if (fallbackAudio) {
+        try {
+          fallbackAudio.currentTime = 0
+          await fallbackAudio.play()
+        } catch (audioError) {
+          console.warn('Login sound playback failed:', audioError)
+        }
       }
     } catch (error) {
-      if (screamContext) screamContext.close().catch(() => {})
+      if (unlockOscillator) { try { unlockOscillator.stop() } catch {} }
+      if (audioContext) audioContext.close().catch(() => {})
       const messages = { 'auth/invalid-credential': 'Email or password is incorrect.', 'auth/email-already-in-use': 'This email already has an account. Sign in instead.', 'auth/weak-password': 'Use a password with at least 6 characters.', 'auth/invalid-email': 'Enter a valid email address.', 'auth/too-many-requests': 'Too many attempts. Try again later.' }
       setNotice(messages[error.code] || error.message || 'Authentication failed. Please try again.')
     }
