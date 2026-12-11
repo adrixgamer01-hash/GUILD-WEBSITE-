@@ -655,8 +655,7 @@ export default function App() {
     let screamBuffer = null
     let unlockOscillator = null
     let unlockGain = null
-    if (loginMode !== 'signup') {
-      try {
+    try {
         const AudioContextClass = window.AudioContext || window.webkitAudioContext
         if (AudioContextClass) {
           // Start a silent node synchronously from the tap. This unlocks the
@@ -686,7 +685,6 @@ export default function App() {
         unlockOscillator = null
         unlockGain = null
       }
-    }
 
     try {
       const credential = loginMode === 'signup'
