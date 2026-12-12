@@ -2131,3 +2131,19 @@ footer {
     margin: 0 !important;
   }
 }
+
+
+/* Admin dashboard: animated management page after opening the single nav entry */
+.admin-menu-animate { animation: adminMenuEnter .48s cubic-bezier(.2,.75,.25,1) both; }
+.admin-menu-animate .admin-quick-actions > button { animation: adminActionEnter .42s cubic-bezier(.2,.75,.25,1) both; }
+.admin-menu-animate .admin-quick-actions > button:nth-child(1) { animation-delay: .04s; }
+.admin-menu-animate .admin-quick-actions > button:nth-child(2) { animation-delay: .08s; }
+.admin-menu-animate .admin-quick-actions > button:nth-child(3) { animation-delay: .12s; }
+.admin-menu-animate .admin-quick-actions > button:nth-child(4) { animation-delay: .16s; }
+.admin-menu-animate .admin-quick-actions > button:nth-child(5) { animation-delay: .20s; }
+.admin-menu-animate .admin-quick-actions > button:nth-child(6) { animation-delay: .24s; }
+.admin-menu-animate .admin-quick-actions > button:nth-child(7) { animation-delay: .28s; }
+.admin-menu-animate .admin-quick-actions > button:nth-child(8) { animation-delay: .32s; }
+@keyframes adminMenuEnter { from { opacity:  0; transform: translateY(18px) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes adminActionEnter { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+@media (prefers-reduced-motion: reduce) { .admin-menu-animate, .admin-menu-animate .admin-quick-actions > button { animation: none !important; } }
