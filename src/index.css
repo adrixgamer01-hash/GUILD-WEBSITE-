@@ -2018,3 +2018,80 @@ footer {
   .guild-grid > .guild-card .card-stats b { font-size: 10px !important; }
   .guild-grid > .guild-card .card-footer { flex-wrap: wrap !important; }
 }
+
+
+/* iPad/tablet header correction: keep the navigation closed until the menu
+   button is tapped, and render the open list as a viewport overlay. */
+@media (min-width: 901px) and (max-width: 1100px) {
+  .topbar {
+    position: sticky !important;
+    top: 0 !important;
+    inset: auto !important;
+    z-index: 2147483000 !important;
+    isolation: isolate !important;
+    width: 100% !important;
+    height: auto !important;
+    min-height: 76px !important;
+    padding: 12px 20px !important;
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 14px !important;
+  }
+  .topbar .brand { order: 1 !important; width: auto !important; min-width: 0 !important; }
+  .topbar .top-actions { order: 2 !important; width: auto !important; margin: 0 !important; flex: 0 0 auto !important; }
+  .topbar .menu-btn {
+    order: 3 !important;
+    display: flex !important;
+    min-width: 44px !important;
+    min-height: 44px !important;
+    align-items: center !important;
+    justify-content: center !important;
+    flex: 0 0 44px !important;
+    color: #fff !important;
+  }
+  .topbar .nav-links,
+  .topbar .nav-links:not(.open) {
+    display: none !important;
+  }
+  .topbar .nav-links.open {
+    position: fixed !important;
+    top: calc(76px + env(safe-area-inset-top, 0px)) !important;
+    right: 12px !important;
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px)) !important;
+    left: 12px !important;
+    z-index: 2147483001 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    justify-content: flex-start !important;
+    gap: 8px !important;
+    width: auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+    overscroll-behavior: contain !important;
+    touch-action: pan-y !important;
+    padding: 12px 12px 24px !important;
+    box-sizing: border-box !important;
+    background: #151b21 !important;
+    border: 1px solid var(--line) !important;
+    border-radius: 14px !important;
+    box-shadow: 0 20px 50px #0009 !important;
+  }
+  .topbar .nav-links.open .nav-item {
+    display: flex !important;
+    flex: 0 0 52px !important;
+    width: 100% !important;
+    min-height: 52px !important;
+    margin: 0 !important;
+  }
+  .hero, .content-section, footer {
+    margin-left: 0 !important;
+    width: 100% !important;
+  }
+}
