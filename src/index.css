@@ -1788,3 +1788,28 @@ footer {
     background:linear-gradient(180deg,#ffb347,#ff6b35);
   }
 }
+
+
+/* Keep the mobile navigation dropdown above page content */
+@media (max-width:900px) {
+  .app-shell { overflow:visible!important; }
+  .topbar {
+    position:sticky!important;
+    top:0!important;
+    z-index:99990!important;
+    isolation:isolate!important;
+  }
+  .topbar .nav-links {
+    position:absolute!important;
+    z-index:99999!important;
+    top:calc(100% + 8px)!important;
+    left:12px!important;
+    right:12px!important;
+    max-height:calc(100dvh - 100px)!important;
+    overflow-y:auto!important;
+    overscroll-behavior:contain!important;
+  }
+  .topbar .nav-links.open { display:flex!important; }
+  .topbar .nav-links .nav-item { position:relative!important; z-index:1!important; }
+  .app-shell > main { position:relative!important; z-index:0!important; }
+}
