@@ -1813,3 +1813,17 @@ footer {
   .topbar .nav-links .nav-item { position:relative!important; z-index:1!important; }
   .app-shell > main { position:relative!important; z-index:0!important; }
 }
+
+/* Final mobile menu stacking fix: keep the open menu in the viewport layer */
+@media (max-width:900px) {
+  .app-shell,.app-shell > main { overflow:visible!important; transform:none!important; filter:none!important; }
+  .topbar { position:sticky!important; top:0!important; z-index:2147483000!important; isolation:isolate!important; }
+  .topbar .nav-links,.topbar .nav-links.open {
+    position:fixed!important; top:76px!important; left:12px!important; right:12px!important;
+    width:auto!important; z-index:2147483001!important;
+    max-height:calc(100dvh - 90px)!important; overflow-y:auto!important;
+    overscroll-behavior:contain!important;
+  }
+  .topbar .nav-links.open { display:flex!important; flex-direction:column!important; }
+  .topbar .nav-links .nav-item { position:relative!important; z-index:1!important; flex:0 0 auto!important; }
+}
