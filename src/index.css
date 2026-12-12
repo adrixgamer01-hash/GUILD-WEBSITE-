@@ -1738,3 +1738,53 @@ footer {
   .guild-card { display:grid;grid-template-columns:112px minmax(0,1fr); }
   .guild-card .card-art { height:100%!important;min-height:112px; }
 }
+
+
+/* Mobile/tablet menu: clean vertical action list */
+@media (max-width:900px) {
+  .topbar .nav-links {
+    display:none!important;
+    grid-template-columns:1fr!important;
+    gap:7px!important;
+    padding:12px!important;
+    background:linear-gradient(160deg,#1b2229,#10151a)!important;
+    border:1px solid rgba(255,255,255,.13)!important;
+    border-radius:15px!important;
+    box-shadow:0 22px 55px rgba(0,0,0,.55),0 8px 24px rgba(255,107,53,.08)!important;
+  }
+  .topbar .nav-links.open { display:flex!important; flex-direction:column!important; }
+  .topbar .nav-links .nav-item {
+    width:100%!important;
+    min-height:48px!important;
+    flex:0 0 auto!important;
+    display:flex!important;
+    flex-direction:row!important;
+    align-items:center!important;
+    justify-content:flex-start!important;
+    gap:13px!important;
+    padding:0 15px!important;
+    border:1px solid rgba(255,255,255,.07)!important;
+    border-radius:10px!important;
+    background:rgba(255,255,255,.035)!important;
+    color:#d6dcde!important;
+    font-size:12px!important;
+    font-weight:750!important;
+    text-align:left!important;
+    letter-spacing:.02em!important;
+    transition:background .18s ease,border-color .18s ease,transform .18s ease!important;
+  }
+  .topbar .nav-links .nav-item:hover,
+  .topbar .nav-links .nav-item.active {
+    background:linear-gradient(100deg,rgba(255,107,53,.2),rgba(255,179,71,.07))!important;
+    border-color:rgba(255,107,53,.42)!important;
+    color:#fff!important;
+    transform:translateX(2px);
+  }
+  .topbar .nav-links .nav-item.active:before {
+    content:"";
+    width:3px;height:20px;flex:0 0 3px;
+    margin-left:-10px;
+    border-radius:5px;
+    background:linear-gradient(180deg,#ffb347,#ff6b35);
+  }
+}
