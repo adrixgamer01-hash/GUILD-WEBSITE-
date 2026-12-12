@@ -91,6 +91,7 @@ export default function App() {
   const [customOrders, setCustomOrders] = useState([])
   const [customOrderSaving, setCustomOrderSaving] = useState(false)
   const loginSoundRef = useRef({ context: null, bufferPromise: null })
+  const navigationHistoryRef = useRef([])
 
   useEffect(() => { gsap.fromTo('.hero-copy > *', { y: 24, opacity: 0 }, { y: 0, opacity: 1, duration: 0.8, stagger: 0.12, ease: 'power3.out' }) }, [active])
 
@@ -589,12 +590,25 @@ export default function App() {
     'Support': CircleHelp, 'About': Info, 'Contact': Mail
   }
 
-  function go(item) { setActive(item); setSelected(null); setMobileMenu(false); document.getElementById('content')?.scrollIntoView({ behavior: 'smooth' }) }
+  function go(item) {
+    if (item !== active) navigationHistoryRef.current.push(active)
+    setActive(item)
+    setSelected(null)
+    setMobileMenu(false)
+    document.getElementById('content')?.scrollIntoView({ behavior: 'smooth' })
+  }
+  function goBack() {
+    const previous = navigationHistoryRef.current.pop()
+    setActive(previous || 'Home')
+    setSelected(null)
+    setMobileMenu(false)
+    document.getElementById('content')?.scrollIntoView({ behavior: 'smooth' })
+  }
   function startOrder(item) {
     const newOrder = { id: 'GV-' + Date.now().toString().slice(-7), item: item.name || item.label, amount: item.price, status: 'Request received', date: new Date().toLocaleDateString('en-IN'), step: 0 }
     setOrder(newOrder)
     setOrderHistory(previous => [newOrder, ...previous])
-    setSelected(null); setActive('My Orders'); setNotice('Demo request added to this session. No payment was taken and no transfer has started.')
+    go('My Orders'); setNotice('Demo request added to this session. No payment was taken and no transfer has started.')
     setTimeout(() => document.getElementById('content')?.scrollIntoView({ behavior: 'smooth' }), 50)
   }
   async function submitOrderPayment(event) {
@@ -775,7 +789,7 @@ export default function App() {
       {active === 'Home' && !selected && <section className="hero"><Scene/><div className="hero-copy"><div className="eyebrow"><span className="pulse-dot"/> THE NEXT LEVEL OF GUILD TRADING</div><h1>START YOUR<br/><span className="gradient-text">GUILD JOURNEY HERE.</span></h1><p className="hero-desc">Discover elite Free Fire guild listings. Review every detail. Follow a clear, guided transfer journey.</p><div className="hero-buttons"><button className="primary-btn" onClick={() => go('Guilds')}>Explore guilds <ChevronRight size={18}/></button><button className="ghost-btn" onClick={() => go('Glory Store')}><Zap size={16}/> Glory Store</button></div><div className="hero-proof"><div className="proof-item"><strong>CURATED</strong><span>Guild listings</span></div><i/><div className="proof-item"><strong>TRACKABLE</strong><span>Order journey</span></div><i/><div className="proof-item"><strong>HUMAN-VERIFIED</strong><span>Transfer step</span></div></div></div><div className="hero-side-label">FREE FIRE • GUILD MARKETPLACE</div><div className="hero-bottom"><span>01 / DISCOVER</span><span>SCROLL TO EXPLORE ↓</span></div></section>}
 
       <section id="content" className="content-section">
-        {active !== 'Home' && <button type="button" className="outline-btn site-preview-back" onClick={() => { setSelected(null); go('Home') }}>← Back to Preview</button>}
+        {active !== 'Home' && <button type="button" className="outline-btn site-preview-back" onClick={goBack}>← Back</button>}
         {selected ? <div className="detail-view"><button className="back-link" onClick={() => setSelected(null)}>← Back to guilds</button><div className="detail-grid"><div className="detail-art" style={{'--guild-color': selected.color}}><div className="detail-rings"/><div className="guild-emblem"><Crown size={58}/><strong>{selected.tag}</strong></div><span className="art-caption">GUILDSHOP LISTING PREVIEW</span></div><div className="detail-info"><div className="eyebrow"><BadgeCheck size={14}/> {selected.type.toUpperCase()} LISTING</div><h2>{selected.name}</h2><p>{selected.desc}</p><div className="stats-grid"><div><small>GUILD LEVEL</small><strong>{selected.level}</strong></div><div><small>MEMBERS</small><strong>{selected.members}</strong></div><div><small>TOTAL GLORY</small><strong>{selected.glory}</strong></div></div><h4>Listing highlights</h4><ul className="perks">{selected.perks.map(p => <li key={p}><ShieldCheck size={15}/>{p}</li>)}</ul><div className="detail-buy"><strong>{money(selected.price)}</strong><button className="primary-btn" onClick={() => startOrder(selected)}>Request transfer <ArrowUpRight size={17}/></button></div><small className="disclaimer">Sample listing and price for design preview. Verify ownership, availability and transfer eligibility before payment.</small></div></div></div> :
         active === 'Home' ? <><div className="section-heading"><div><div className="eyebrow">JUST ADDED TO THE COLLECTION</div><h2>LATEST <span className="gradient-text">GUILDS</span></h2></div><span className="status-pill">LATEST 3</span></div><GuildGrid items={[...guilds].slice(-3).reverse()} onSelect={setSelected}/><div className="explore-all-panel"><div><div className="eyebrow">FIND YOUR NEXT GUILD</div><h3>EXPLORE ALL <span className="gradient-text">GUILDS</span></h3><p>Browse the full collection, compare listings and discover more guilds.</p></div><button className="primary-btn" onClick={() => go('Guilds')}>Explore guilds <ArrowRight size={17}/></button></div><div className="feature-strip"><div className="feature-icon"><ShieldCheck/></div><div><strong>A clearer transfer journey.</strong><span>Order tracking, seller review and buyer confirmation are designed into the workflow.</span></div><button onClick={() => go('About')}>How it works <ArrowUpRight size={16}/></button></div><div className="mini-stats"><div><strong>01</strong><span>Browse listings</span></div><div><strong>02</strong><span>Request transfer</span></div><div><strong>03</strong><span>Track each step</span></div><div><strong>04</strong><span>Confirm completion</span></div></div></> :
         active === 'Guilds' ? <><div className="eyebrow">THE COLLECTION</div><div className="section-heading"><h2>EXPLORE <span className="gradient-text">GUILDS</span></h2><label className="search-box"><Search size={17}/><input placeholder="Search guilds..." value={search} onChange={e => setSearch(e.target.value)}/></label></div><GuildGrid items={filtered} onSelect={setSelected}/><p className="disclaimer">All listings shown are illustrative demo data, not verified offers.</p></> :
