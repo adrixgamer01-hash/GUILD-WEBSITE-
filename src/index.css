@@ -1969,3 +1969,52 @@ footer {
     pointer-events: auto !important;
   }
 }
+
+
+/* Guild listing cards: consistent 1:1 square tiles across desktop, tablet and mobile */
+.guild-grid > .guild-card {
+  aspect-ratio: 1 / 1 !important;
+  min-height: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-self: start !important;
+}
+.guild-grid > .guild-card > .card-art {
+  flex: 1 1 56% !important;
+  min-height: 0 !important;
+  height: auto !important;
+}
+.guild-grid > .guild-card > .card-body {
+  flex: 0 0 auto !important;
+  min-height: 0 !important;
+  padding: clamp(8px, 1.15vw, 14px) !important;
+}
+.guild-grid > .guild-card .card-stats {
+  gap: clamp(10px, 2vw, 28px) !important;
+  margin: 9px 0 !important;
+  padding-bottom: 8px !important;
+}
+.guild-grid > .guild-card .card-title h3 {
+  font-size: clamp(12px, 1.35vw, 19px) !important;
+  line-height: 1.1 !important;
+}
+.guild-grid > .guild-card .card-footer {
+  flex-direction: row !important;
+  align-items: center !important;
+  gap: 6px !important;
+}
+.guild-grid > .guild-card .card-footer strong {
+  font-size: clamp(12px, 1.25vw, 17px) !important;
+}
+.guild-grid > .guild-card .card-footer span {
+  font-size: clamp(8px, .8vw, 10px) !important;
+}
+@media (max-width: 620px) {
+  .guild-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .guild-grid > .guild-card .card-art { flex-basis: 54% !important; }
+  .guild-grid > .guild-card .card-body { padding: 8px !important; }
+  .guild-grid > .guild-card .card-stats { gap: 10px !important; }
+  .guild-grid > .guild-card .card-stats small { font-size: 6px !important; }
+  .guild-grid > .guild-card .card-stats b { font-size: 10px !important; }
+  .guild-grid > .guild-card .card-footer { flex-wrap: wrap !important; }
+}
