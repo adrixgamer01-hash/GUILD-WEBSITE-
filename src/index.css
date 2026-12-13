@@ -2485,3 +2485,58 @@ body {
   overflow: visible !important;
   overflow-y: visible !important;
 }
+
+
+/* FINAL iPAD PAGE SCROLL MODEL
+   Use native document scrolling for the right-hand content. The left
+   navigation remains fixed to the viewport and is not a nested scroll area. */
+html,
+body {
+  height: auto !important;
+  min-height: 100% !important;
+  overflow-x: clip !important;
+  overflow-y: auto !important;
+  overscroll-behavior-y: auto !important;
+  scroll-behavior: auto !important;
+}
+body {
+  position: static !important;
+  min-height: 100vh !important;
+  -webkit-overflow-scrolling: touch !important;
+}
+#root {
+  height: auto !important;
+  min-height: 100vh !important;
+  overflow: visible !important;
+}
+.app-shell {
+  height: auto !important;
+  min-height: 100vh !important;
+  overflow-x: clip !important;
+  overflow-y: visible !important;
+  contain: none !important;
+}
+.app-shell > main {
+  position: relative !important;
+  height: auto !important;
+  min-height: 100vh !important;
+  overflow: visible !important;
+  overflow-x: visible !important;
+  overflow-y: visible !important;
+}
+@media (min-width: 901px) {
+  .topbar {
+    position: fixed !important;
+    top: 0 !important;
+    bottom: auto !important;
+    height: 100dvh !important;
+    overflow-x: hidden !important;
+  }
+}
+@media (max-width: 900px) {
+  .topbar {
+    position: sticky !important;
+    top: 0 !important;
+    height: auto !important;
+  }
+}
