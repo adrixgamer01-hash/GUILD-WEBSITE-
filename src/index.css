@@ -2451,3 +2451,37 @@ footer {
     width: 100% !important;
   }
 }
+
+
+/* FINAL NATIVE PAGE SCROLL FIX — iOS Safari / iPadOS / desktop.
+   Keep the document as the only vertical scroll container; avoid clipped
+   app wrappers or fixed-height roots trapping the page scroll. */
+html,
+body {
+  height: auto !important;
+  min-height: 100% !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+}
+body {
+  position: relative !important;
+  -webkit-overflow-scrolling: touch !important;
+}
+#root {
+  height: auto !important;
+  min-height: 100vh !important;
+  overflow: visible !important;
+}
+.app-shell {
+  height: auto !important;
+  min-height: 100vh !important;
+  overflow: visible !important;
+  overflow-x: clip !important;
+  overflow-y: visible !important;
+}
+.app-shell > main {
+  height: auto !important;
+  min-height: 0 !important;
+  overflow: visible !important;
+  overflow-y: visible !important;
+}
