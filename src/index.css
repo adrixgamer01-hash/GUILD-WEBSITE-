@@ -2215,3 +2215,39 @@ footer {
     display: none !important;
   }
 }
+
+
+/* FINAL PHONE HEADER OVERRIDE — keep the menu control clearly visible */
+@media (max-width: 900px) {
+  .topbar > .menu-btn {
+    display: inline-grid !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    place-items: center !important;
+    order: 0 !important;
+    flex: 0 0 46px !important;
+    width: 46px !important;
+    min-width: 46px !important;
+    height: 46px !important;
+    min-height: 46px !important;
+    padding: 0 !important;
+    margin: 0 4px 0 0 !important;
+    position: relative !important;
+    z-index: 2147483002 !important;
+    color: #17100b !important;
+    background: linear-gradient(135deg, #ffd18b, #ff713b) !important;
+    border: 1px solid rgba(255, 190, 130, .9) !important;
+    border-radius: 13px !important;
+    box-shadow: 0 5px 20px rgba(255, 107, 53, .32) !important;
+    cursor: pointer !important;
+  }
+  .topbar > .menu-btn svg {
+    display: block !important;
+    width: 23px !important;
+    height: 23px !important;
+    stroke: currentColor !important;
+    stroke-width: 2.6 !important;
+  }
+  .topbar > .brand { order: 1 !important; }
+  .topbar > .top-actions { order: 2 !important; }
+}
