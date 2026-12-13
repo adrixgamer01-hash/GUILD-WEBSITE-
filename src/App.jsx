@@ -671,59 +671,71 @@ export default function App() {
   function sendContact(e) { e.preventDefault(); setNotice('Enquiry preview submitted. Connect a secure backend to receive real messages.'); setForm({ name: '', contact: '', message: '' }) }
   function prepareLoginSound() {
     const current = loginSoundRef.current
-    if (current.bufferPromise) {
-      if (current.context?.state === 'suspended') current.context.resume().catch(() => {})
-      return current.bufferPromise
-    }
     try {
       const AudioContextClass = window.AudioContext || window.webkitAudioContext
       if (!AudioContextClass) return Promise.reject(new Error('Web Audio is unavailable'))
-      const context = new AudioContextClass()
-      current.context = context
-      // This call happens directly inside the user's tap, before Firebase awaits.
-      const resumePromise = context.resume()
-      current.bufferPromise = (async () => {
-        // Load the complete public audio asset. Never embed a tool-truncated Base64 copy in the app bundle.
-        const response = await fetch('/wilhelm_scream_login.mp3.b64?v=6', { cache: 'no-store' })
-        if (!response.ok) throw new Error('Sound file request failed (' + response.status + ').')
-        let encoded = (await response.text()).replace(/\s/g, '')
-        if (!/^[A-Za-z0-9+/]*={0,2}$/.test(encoded)) throw new Error('Sound file response is not valid Base64. Check that the public audio file is deployed.')
-        encoded = encoded.replace(/=+$/, '')
-        encoded += '='.repeat((4 - (encoded.length % 4)) % 4)
-        const binary = atob(encoded)
-        const bytes = new Uint8Array(binary.length)
-        for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i)
-        const buffer = await context.decodeAudioData(bytes.buffer)
-        await resumePromise
-        return buffer
-      })()
-      current.bufferPromise.catch(error => {
-        console.warn('Login sound preparation failed:', error)
-        try { context.close() } catch {}
-        loginSoundRef.current = { context: null, bufferPromise: null }
-      })
-      return current.bufferPromise
+      if (!current.context || current.context.state === 'closed') {
+        current.context = new AudioContextClass()
+        current.bufferPromise = Promise.resolve(true)
+      }
+      // Unlock audio directly during the user's tap for iPad/iPhone Safari.
+      return current.context.resume().then(() => true)
     } catch (error) {
       console.warn('Login sound could not be initialized:', error)
       return Promise.reject(error)
     }
   }
 
+  function playLoginScream(context) {
+    if (!context || context.state === 'closed') return
+    const now = context.currentTime
+    const master = context.createGain()
+    master.gain.setValueAtTime(0.0001, now)
+    master.gain.exponentialRampToValueAtTime(0.32, now + 0.08)
+    master.gain.setValueAtTime(0.32, now + 0.72)
+    master.gain.exponentialRampToValueAtTime(0.0001, now + 1.35)
+    master.connect(context.destination)
+
+    // A deliberately silly, high-pitched cartoon scream synthesized in-browser.
+    ;[0, 7, -9].forEach((detune, index) => {
+      const voice = context.createOscillator()
+      const voiceGain = context.createGain()
+      voice.type = index === 1 ? 'square' : 'sawtooth'
+      voice.detune.setValueAtTime(detune, now)
+      voice.frequency.setValueAtTime(520 + index * 35, now)
+      voice.frequency.exponentialRampToValueAtTime(1180 + index * 45, now + 0.32)
+      voice.frequency.exponentialRampToValueAtTime(360 + index * 20, now + 1.28)
+      voiceGain.gain.setValueAtTime(index === 1 ? 0.16 : 0.34, now)
+      voice.connect(voiceGain)
+      voiceGain.connect(master)
+      voice.start(now)
+      voice.stop(now + 1.38)
+    })
+
+    const wobble = context.createOscillator()
+    const wobbleGain = context.createGain()
+    wobble.frequency.setValueAtTime(8, now)
+    wobbleGain.gain.setValueAtTime(75, now)
+    wobble.connect(wobbleGain)
+    wobbleGain.connect(master.gain)
+    wobble.start(now)
+    wobble.stop(now + 1.35)
+
+    window.setTimeout(() => {
+      if (loginSoundRef.current.context === context) {
+        context.close().catch(() => {})
+        loginSoundRef.current = { context: null, bufferPromise: null }
+      }
+    }, 1550)
+  }
+
   async function testLoginSound() {
     try {
-      const buffer = await prepareLoginSound()
+      await prepareLoginSound()
       const context = loginSoundRef.current.context
-      if (!context || !buffer) throw new Error('Sound buffer did not load.')
-      if (context.state !== 'running') await context.resume()
-      const source = context.createBufferSource()
-      source.buffer = buffer
-      source.connect(context.destination)
-      source.onended = () => {
-        context.close().catch(() => {})
-        if (loginSoundRef.current.context === context) loginSoundRef.current = { context: null, bufferPromise: null }
-      }
-      source.start(0)
-      setNotice('Test sound started. If you heard it, tell me.')
+      if (!context) throw new Error('Audio context did not initialize.')
+      playLoginScream(context)
+      setNotice('Scream test started!')
     } catch (error) {
       console.warn('Login sound test failed:', error)
       setNotice('Sound test failed: ' + (error?.message || 'audio could not play'))
@@ -752,20 +764,13 @@ export default function App() {
       // Play after successful sign-in OR signup, using the context unlocked
       // synchronously by the submit gesture above.
       try {
-        const buffer = await soundPromise
+        await soundPromise
         const context = loginSoundRef.current.context
-        if (!context || !buffer) throw new Error('Login sound is not ready.')
+        if (!context) throw new Error('Scream sound is not ready.')
         if (context.state !== 'running') await context.resume()
-        const source = context.createBufferSource()
-        source.buffer = buffer
-        source.connect(context.destination)
-        source.onended = () => {
-          context.close().catch(() => {})
-          if (loginSoundRef.current.context === context) loginSoundRef.current = { context: null, bufferPromise: null }
-        }
-        source.start(0)
+        playLoginScream(context)
       } catch (audioError) {
-        console.warn('Login sound playback failed:', audioError)
+        console.warn('Login scream playback failed:', audioError)
       }
     } catch (error) {
       const context = loginSoundRef.current.context
