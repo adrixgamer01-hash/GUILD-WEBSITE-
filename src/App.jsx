@@ -683,7 +683,7 @@ export default function App() {
       // This call happens directly inside the user's tap, before Firebase awaits.
       const resumePromise = context.resume()
       current.bufferPromise = (async () => {
-        const response = await fetch('/wilhelm_scream_login.mp3.b64?v=4', { cache: 'no-store' })
+        const response = await fetch('/wilhelm_scream_login.mp3.b64?v=5', { cache: 'no-store' })
         if (!response.ok) throw new Error('Login sound file could not be loaded.')
         const encoded = (await response.text()).trim()
         const binary = atob(encoded)
