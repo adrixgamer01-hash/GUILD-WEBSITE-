@@ -686,7 +686,7 @@ export default function App() {
         // Load the complete public audio asset. Never embed a tool-truncated Base64 copy in the app bundle.
         const response = await fetch('/wilhelm_scream_login.mp3.b64?v=6', { cache: 'no-store' })
         if (!response.ok) throw new Error('Sound file request failed (' + response.status + ').')
-        const encoded = (await response.text()).replace(/\s/g, '')
+        let encoded = (await response.text()).replace(/\s/g, '')
         if (!/^[A-Za-z0-9+/]*={0,2}$/.test(encoded)) throw new Error('Sound file response is not valid Base64. Check that the public audio file is deployed.')
         encoded = encoded.replace(/=+$/, '')
         encoded += '='.repeat((4 - (encoded.length % 4)) % 4)
