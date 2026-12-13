@@ -2405,3 +2405,7 @@ footer {
     line-height: 1.4 !important;
   }
 }
+
+/* Display the admin-uploaded guild photo in the listing detail preview. */
+.detail-art.has-uploaded-image{background:#111322;}
+.detail-art .detail-uploaded-image{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;display:block;}
